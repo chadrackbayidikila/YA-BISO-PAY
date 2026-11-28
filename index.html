@@ -1,0 +1,3082 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#063729" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>YA BISO PAY — L’argent circule, simplement.</title>
+
+  <!-- Google Fonts : Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Bibliothèque QRCode légère (avec repli SVG déterministe autonome intégré en JS) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              deep: '#063729',
+              primary: '#0A4D3C',
+              emerald: '#10785E',
+              mint: '#E6F4F0',
+              midnight: '#0F172A',
+              slate: '#1E293B',
+            }
+          },
+          boxShadow: {
+            'card': '0 10px 30px -5px rgba(6, 55, 41, 0.08), 0 4px 10px -2px rgba(15, 23, 42, 0.04)',
+            'wallet': '0 20px 40px -12px rgba(6, 55, 41, 0.45)',
+            'nav': '0 -4px 20px rgba(15, 23, 42, 0.06)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Styles complémentaires pour finitions natives iOS / Fintech */
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      overscroll-behavior-y: none;
+      background-color: #F4F7F6;
+      color: #0F172A;
+      font-family: 'Inter', sans-serif;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    /* Safe areas iPhone X / 14 / 15 / 16 */
+    .pt-safe {
+      padding-top: max(1rem, env(safe-area-inset-top));
+    }
+    .pb-safe {
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+    .bottom-nav-safe {
+      padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+    }
+
+    /* Carte portefeuille texturée */
+    .wallet-gradient {
+      background: radial-gradient(120% 120% at 100% 0%, #127A5F 0%, #0A4D3C 48%, #063729 100%);
+    }
+
+    .wallet-mesh {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+
+    /* Transitions de vues fluides */
+    .view-enter {
+      animation: fadeSlideUp 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Ligne laser scanner QR */
+    @keyframes scanLine {
+      0%, 100% { top: 12%; }
+      50% { top: 84%; }
+    }
+    .scanner-laser {
+      animation: scanLine 2.4s ease-in-out infinite;
+    }
+
+    /* Masquer les barres de défilement horizontales */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center bg-slate-200/70">
+
+  <!-- Conteneur principal mobile-first centré (aspect application native sur grand écran) -->
+  <div id="app-shell" class="w-full max-w-md md:max-w-2xl lg:max-w-4xl min-h-screen bg-[#F4F7F6] shadow-2xl relative flex flex-col overflow-x-hidden">
+
+    <!-- Bandeau supérieur discret d'environnement de démonstration -->
+    <div id="demo-top-banner" class="bg-brand-midnight text-white text-[11px] px-3 py-1.5 flex items-center justify-between gap-2 z-40">
+      <div class="flex items-center gap-1.5 truncate">
+        <span class="inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+        <span class="font-medium tracking-wide truncate">PROTOTYPE DÉMO — Données fictives locales (Brazzaville, CG)</span>
+      </div>
+      <button onclick="openSecurityNoticeModal()" class="text-emerald-300 hover:text-white underline font-semibold shrink-0 text-[11px]">
+        Infos sécurité
+      </button>
+    </div>
+
+    <!-- Conteneur dynamique des vues -->
+    <main id="app-content" class="flex-1 flex flex-col">
+      <!-- Le contenu est injecté par le moteur d'interface JavaScript -->
+    </main>
+
+    <!-- Barre de navigation inférieure fixe (Espace Utilisateur) -->
+    <nav id="bottom-nav" class="hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl bg-white/95 backdrop-blur-md border-t border-slate-200/80 shadow-nav z-30 bottom-nav-safe px-2 pt-2">
+      <div class="grid grid-cols-5 items-center text-center">
+        <button onclick="navigate('dashboard')" data-nav="dashboard" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl transition-colors">
+          <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          <span class="text-[11px] font-semibold">Accueil</span>
+        </button>
+
+        <button onclick="navigate('send')" data-nav="send" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl transition-colors">
+          <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+          <span class="text-[11px] font-semibold">Envoyer</span>
+        </button>
+
+        <button onclick="navigate('receive')" data-nav="receive" class="nav-btn flex flex-col items-center justify-center -mt-5">
+          <div class="w-13 h-13 p-3.5 rounded-2xl bg-brand-primary text-white shadow-lg shadow-emerald-900/30 border-4 border-[#F4F7F6] flex items-center justify-center transition-transform active:scale-95">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+          </div>
+          <span class="text-[11px] font-bold text-brand-primary mt-0.5">QR / Recevoir</span>
+        </button>
+
+        <button onclick="navigate('history')" data-nav="history" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl transition-colors">
+          <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+          <span class="text-[11px] font-semibold">Historique</span>
+        </button>
+
+        <button onclick="navigate('profile')" data-nav="profile" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl transition-colors">
+          <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+          <span class="text-[11px] font-semibold">Profil</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Toast Notification flottant -->
+    <div id="toast-container" class="fixed top-12 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-sm pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- Modale universelle (Confirmations, Reçus, QR Plein Écran, Notifications, Sécurité) -->
+    <div id="modal-backdrop" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 transition-opacity">
+      <div id="modal-panel" class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col view-enter">
+        <!-- Contenu injecté dynamiquement -->
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * YA BISO PAIE — ARCHITECTURE FINTECH DÉMONSTRATION (CONGO - BRAZZAVILLE)
+     * ============================================================================
+     * Avertissement technique & sécurité :
+     * - Ce prototype fonctionne exclusivement en local via `localStorage`.
+     * - `localStorage` n'est pas un stockage bancaire sécurisé (modifiable côté client).
+     * - Aucune connexion réelle aux API MTN Mobile Money ou Airtel Money n'existe.
+     * - Aucun PIN, mot de passe opérateur ou code OTP n'est collecté ni stocké.
+     * - Architecture modulaire prête pour un futur backend REST/GraphQL + KYC/AML.
+     */
+
+    const STORAGE_KEY = 'yabisopay_demo_state_v1';
+
+    // Architecture extensible des opérateurs Mobile Money (MTN et Airtel uniquement visibles)
+    const INITIAL_NETWORKS = {
+      MTN: {
+        code: 'MTN',
+        name: 'MTN Mobile Money',
+        shortName: 'MTN MoMo',
+        color: '#FFCC00',
+        textColor: '#0F172A',
+        badgeBg: 'bg-amber-100 text-amber-900 border-amber-300',
+        enabled: true,
+        feeType: 'percent', // 'percent' ou 'fixed'
+        feeValue: 1.5,      // 1.5% barème de démonstration
+        minFee: 100,        // 100 FCFA minimum démo
+        prefixes: ['06']
+      },
+      AIRTEL: {
+        code: 'AIRTEL',
+        name: 'Airtel Money',
+        shortName: 'Airtel Money',
+        color: '#E11D48',
+        textColor: '#FFFFFF',
+        badgeBg: 'bg-rose-100 text-rose-900 border-rose-300',
+        enabled: true,
+        feeType: 'percent',
+        feeValue: 1.5,
+        minFee: 100,
+        prefixes: ['05', '04']
+      }
+      // Extensibilité future : VODACOM, etc. (volontairement non actifs ni affichés)
+    };
+
+    // Comptes utilisateurs de démonstration (Brazzaville)
+    const INITIAL_USERS = [
+      {
+        id: 'YBP-242-8841',
+        firstName: 'Kévin',
+        lastName: 'Makaya',
+        phone: '+242 06 842 19 10',
+        city: 'Brazzaville (Poto-Poto)',
+        balance: 145500,
+        createdAt: '2026-09-14',
+        settings: {
+          hideBalanceByDefault: false,
+          notifications: true,
+          privacyHideDirectory: false
+        }
+      },
+      {
+        id: 'YBP-242-3319',
+        firstName: 'Grâce',
+        lastName: 'Nzoumba',
+        phone: '+242 05 619 44 82',
+        city: 'Brazzaville (Bacongo)',
+        balance: 62000,
+        createdAt: '2026-10-02',
+        settings: {
+          hideBalanceByDefault: false,
+          notifications: true,
+          privacyHideDirectory: false
+        }
+      },
+      {
+        id: 'YBP-242-5104',
+        firstName: 'Prince',
+        lastName: 'Moukala',
+        phone: '+242 06 411 70 25',
+        city: 'Brazzaville (Talangaï)',
+        balance: 210000,
+        createdAt: '2026-10-19',
+        settings: {
+          hideBalanceByDefault: true,
+          notifications: true,
+          privacyHideDirectory: false
+        }
+      }
+    ];
+
+    // Transactions initiales de démonstration
+    const INITIAL_TRANSACTIONS = [
+      {
+        id: 'TXN-2026-9041',
+        userId: 'YBP-242-8841',
+        type: 'TRANSFER_IN', // TRANSFER_IN, TRANSFER_OUT, EXTERNAL_OUT, TOPUP
+        direction: 'CREDIT',
+        amount: 25000,
+        fee: 0,
+        total: 25000,
+        counterpartyName: 'Grâce Nzoumba',
+        counterpartyId: 'YBP-242-3319',
+        network: 'YA BISO PAY',
+        note: 'Remboursement déjeuner',
+        status: 'COMPLETED', // COMPLETED, PENDING, FAILED
+        timestamp: '2026-11-27T14:22:00',
+        isDemo: true
+      },
+      {
+        id: 'TXN-2026-9038',
+        userId: 'YBP-242-8841',
+        type: 'EXTERNAL_OUT',
+        direction: 'DEBIT',
+        amount: 15000,
+        fee: 225,
+        total: 15225,
+        counterpartyName: '+242 05 330 12 90',
+        counterpartyId: '+242 05 330 12 90',
+        network: 'Airtel Money',
+        note: 'Envoi famille (Simulé)',
+        status: 'COMPLETED',
+        timestamp: '2026-11-26T18:05:00',
+        isDemo: true
+      },
+      {
+        id: 'TXN-2026-9025',
+        userId: 'YBP-242-8841',
+        type: 'TOPUP',
+        direction: 'CREDIT',
+        amount: 50000,
+        fee: 0,
+        total: 50000,
+        counterpartyName: 'MTN (+242 06 842 19 10)',
+        counterpartyId: 'RCH-2026-7712',
+        network: 'MTN Mobile Money',
+        note: 'Recharge portefeuille démo',
+        status: 'COMPLETED',
+        timestamp: '2026-11-24T10:15:00',
+        isDemo: true
+      },
+      {
+        id: 'TXN-2026-9019',
+        userId: 'YBP-242-8841',
+        type: 'TRANSFER_OUT',
+        direction: 'DEBIT',
+        amount: 10000,
+        fee: 0,
+        total: 10000,
+        counterpartyName: 'Prince Moukala',
+        counterpartyId: 'YBP-242-5104',
+        network: 'YA BISO PAY',
+        note: 'Participation transport',
+        status: 'COMPLETED',
+        timestamp: '2026-11-22T16:40:00',
+        isDemo: true
+      },
+      {
+        id: 'TXN-2026-9038-G',
+        userId: 'YBP-242-3319',
+        type: 'TRANSFER_OUT',
+        direction: 'DEBIT',
+        amount: 25000,
+        fee: 0,
+        total: 25000,
+        counterpartyName: 'Kévin Makaya',
+        counterpartyId: 'YBP-242-8841',
+        network: 'YA BISO PAY',
+        note: 'Remboursement déjeuner',
+        status: 'COMPLETED',
+        timestamp: '2026-11-27T14:22:00',
+        isDemo: true
+      },
+      {
+        id: 'TXN-2026-9019-P',
+        userId: 'YBP-242-5104',
+        type: 'TRANSFER_IN',
+        direction: 'CREDIT',
+        amount: 10000,
+        fee: 0,
+        total: 10000,
+        counterpartyName: 'Kévin Makaya',
+        counterpartyId: 'YBP-242-8841',
+        network: 'YA BISO PAY',
+        note: 'Participation transport',
+        status: 'COMPLETED',
+        timestamp: '2026-11-22T16:40:00',
+        isDemo: true
+      }
+    ];
+
+    // Demandes de recharge initiales
+    const INITIAL_TOPUP_REQUESTS = [
+      {
+        id: 'RCH-2026-4410',
+        userId: 'YBP-242-8841',
+        userName: 'Kévin Makaya',
+        amount: 20000,
+        network: 'MTN',
+        networkName: 'MTN Mobile Money',
+        payerPhone: '+242 06 901 22 33',
+        status: 'PENDING', // PENDING, CONFIRMED, REJECTED
+        createdAt: '2026-11-27T17:10:00'
+      }
+    ];
+
+    const INITIAL_NOTIFICATIONS = [
+      {
+        id: 'NOTIF-1',
+        userId: 'YBP-242-8841',
+        title: 'Transfert reçu (DÉMO)',
+        body: 'Vous avez reçu 25 000 FCFA de Grâce Nzoumba (YBP-242-3319).',
+        time: 'Aujourd’hui, 14:22',
+        read: false
+      },
+      {
+        id: 'NOTIF-2',
+        userId: 'YBP-242-8841',
+        title: 'Bienvenue sur YA BISO PAY',
+        body: 'Votre portefeuille numérique de démonstration est actif. Vos réseaux, une seule plateforme.',
+        time: '24 Nov. 2026',
+        read: true
+      }
+    ];
+
+    // État global réactif de l'application
+    let state = {
+      currentUserId: null,
+      isAdminMode: false,
+      currentView: 'auth', // auth, dashboard, send, send_internal, send_external, topup, receive, history, profile, settings, admin
+      selectedExternalNetwork: 'MTN',
+      hideBalance: false,
+      sendInternalDraft: { recipientId: '', amount: '', note: '' },
+      sendExternalDraft: { network: 'MTN', phone: '', amount: '', note: '' },
+      topupDraft: { amount: '', network: 'MTN', payerPhone: '' },
+      activeTopupRequestId: null,
+      historyFilterType: 'ALL',
+      historyFilterStatus: 'ALL',
+      receiveTab: 'my_qr', // my_qr, scan_qr
+      adminTab: 'overview', // overview, fees_networks, topups, users, transactions
+      isProcessingTx: false,
+      users: [],
+      transactions: [],
+      topupRequests: [],
+      networks: {},
+      notifications: []
+    };
+
+    let activeCameraStream = null;
+    let qrScanInterval = null;
+
+    // ============================================================================
+    // PERSISTANCE & INITIALISATION DU STOCKAGE LOCAL (DÉMO)
+    // ============================================================================
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state.users = parsed.users || JSON.parse(JSON.stringify(INITIAL_USERS));
+          state.transactions = parsed.transactions || JSON.parse(JSON.stringify(INITIAL_TRANSACTIONS));
+          state.topupRequests = parsed.topupRequests || JSON.parse(JSON.stringify(INITIAL_TOPUP_REQUESTS));
+          state.networks = parsed.networks || JSON.parse(JSON.stringify(INITIAL_NETWORKS));
+          state.notifications = parsed.notifications || JSON.parse(JSON.stringify(INITIAL_NOTIFICATIONS));
+          state.currentUserId = parsed.currentUserId || null;
+          state.isAdminMode = parsed.isAdminMode || false;
+
+          if (state.isAdminMode) {
+            state.currentView = 'admin';
+          } else if (state.currentUserId && getCurrentUser()) {
+            state.currentView = 'dashboard';
+            state.hideBalance = !!getCurrentUser().settings?.hideBalanceByDefault;
+          } else {
+            state.currentView = 'auth';
+          }
+          return;
+        }
+      } catch (e) {
+        console.warn('Lecture localStorage impossible, utilisation des données mémoire.', e);
+      }
+      resetDemoData(false);
+    }
+
+    function saveState() {
+      try {
+        const toSave = {
+          users: state.users,
+          transactions: state.transactions,
+          topupRequests: state.topupRequests,
+          networks: state.networks,
+          notifications: state.notifications,
+          currentUserId: state.currentUserId,
+          isAdminMode: state.isAdminMode
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+      } catch (e) {
+        console.warn('Sauvegarde localStorage impossible.', e);
+      }
+    }
+
+    function resetDemoData(notify = true) {
+      state.users = JSON.parse(JSON.stringify(INITIAL_USERS));
+      state.transactions = JSON.parse(JSON.stringify(INITIAL_TRANSACTIONS));
+      state.topupRequests = JSON.parse(JSON.stringify(INITIAL_TOPUP_REQUESTS));
+      state.networks = JSON.parse(JSON.stringify(INITIAL_NETWORKS));
+      state.notifications = JSON.parse(JSON.stringify(INITIAL_NOTIFICATIONS));
+      state.currentUserId = null;
+      state.isAdminMode = false;
+      state.currentView = 'auth';
+      saveState();
+      if (notify) {
+        showToast('Données de démonstration réinitialisées avec succès.', 'success');
+        render();
+      }
+    }
+
+    // ============================================================================
+    // UTILITAIRES MÉTIER & FORMATAGE FINTECH (FCFA, CONGO +242, VALIDATIONS)
+    // ============================================================================
+    function getCurrentUser() {
+      return state.users.find(u => u.id === state.currentUserId) || null;
+    }
+
+    function formatFCFA(amount) {
+      const num = Math.round(Number(amount) || 0);
+      return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' FCFA';
+    }
+
+    function formatDateTime(isoString) {
+      try {
+        const d = new Date(isoString);
+        return d.toLocaleDateString('fr-FR', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric'
+        }) + ' • ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      } catch {
+        return isoString;
+      }
+    }
+
+    function generateId(prefix) {
+      const rand = Math.floor(1000 + Math.random() * 9000);
+      return `${prefix}-2026-${rand}`;
+    }
+
+    function generateYBPId() {
+      let id;
+      do {
+        const num = Math.floor(1000 + Math.random() * 8999);
+        id = `YBP-242-${num}`;
+      } while (state.users.some(u => u.id === id));
+      return id;
+    }
+
+    // Validation numéro mobile République du Congo (+242 06/05/04 XX XX XX)
+    function validateCongoPhone(rawPhone) {
+      const cleaned = rawPhone.replace(/[\s\-\.\(\)]/g, '');
+      // Formats acceptés : 06XXXXXXX (9 chiffres), 24206XXXXXXX (12 chiffres), +24206XXXXXXX
+      const match = cleaned.match(/^(?:\+?242)?(0[456]\d{7})$/);
+      if (!match) {
+        return { valid: false, formatted: rawPhone, prefix: null };
+      }
+      const local = match[1]; // ex: 068421910
+      const formatted = `+242 ${local.slice(0,2)} ${local.slice(2,5)} ${local.slice(5,7)} ${local.slice(7,9)}`;
+      return {
+        valid: true,
+        formatted,
+        local,
+        prefix: local.slice(0, 2)
+      };
+    }
+
+    // Calcul des frais selon la configuration admin
+    function calculateExternalFee(networkCode, amount) {
+      const net = state.networks[networkCode];
+      const numAmount = Number(amount) || 0;
+      if (!net || numAmount <= 0) return 0;
+
+      if (net.feeType === 'fixed') {
+        return Math.round(Number(net.feeValue) || 0);
+      }
+      const rawFee = Math.round((numAmount * (Number(net.feeValue) || 0)) / 100);
+      return Math.max(rawFee, Number(net.minFee) || 0);
+    }
+
+    // ============================================================================
+    // NAVIGATION & GESTION DES CAMÉRAS
+    // ============================================================================
+    function stopCamera() {
+      if (qrScanInterval) {
+        clearInterval(qrScanInterval);
+        qrScanInterval = null;
+      }
+      if (activeCameraStream) {
+        activeCameraStream.getTracks().forEach(t => t.stop());
+        activeCameraStream = null;
+      }
+    }
+
+    function navigate(view, params = {}) {
+      stopCamera();
+      state.currentView = view;
+
+      if (params.network) {
+        state.selectedExternalNetwork = params.network;
+        state.sendExternalDraft.network = params.network;
+      }
+      if (params.recipientId) {
+        state.sendInternalDraft.recipientId = params.recipientId;
+      }
+      if (params.receiveTab) {
+        state.receiveTab = params.receiveTab;
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      render();
+    }
+
+    // ============================================================================
+    // SYSTÈME DE NOTIFICATIONS TOAST & MODALES
+    // ============================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-brand-deep text-white border-emerald-500/40',
+        error: 'bg-rose-950 text-white border-rose-500/50',
+        warning: 'bg-amber-950 text-amber-50 border-amber-500/50',
+        info: 'bg-brand-midnight text-white border-slate-700'
+      };
+      const icons = {
+        success: '✓',
+        error: '!',
+        warning: '⚠',
+        info: 'i'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl border shadow-xl text-xs font-medium transition-all duration-300 transform translate-y-0 opacity-100 ${colors[type] || colors.info}`;
+      toast.innerHTML = `
+        <span class="w-5 h-5 rounded-full bg-white/15 flex items-center justify-center font-bold shrink-0">${icons[type] || 'i'}</span>
+        <span class="leading-snug flex-1">${message}</span>
+      `;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3400);
+    }
+
+    function openModal(htmlContent) {
+      const backdrop = document.getElementById('modal-backdrop');
+      const panel = document.getElementById('modal-panel');
+      panel.innerHTML = htmlContent;
+      backdrop.classList.remove('hidden');
+
+      backdrop.onclick = (e) => {
+        if (e.target === backdrop) closeModal();
+      };
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById('modal-backdrop');
+      backdrop.classList.add('hidden');
+    }
+
+    function copyText(text, label = 'Identifiant') {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(`${label} copié : ${text}`, 'success');
+      } catch {
+        showToast('Impossible de copier automatiquement.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // ============================================================================
+    // GÉNÉRATION DE QR CODE (BIBLIOTHÈQUE + REPLI SVG DETERMINISTE AUTONOME)
+    // ============================================================================
+    function renderQRCodeInto(elementId, payloadString, size = 190) {
+      const container = document.getElementById(elementId);
+      if (!container) return;
+      container.innerHTML = '';
+
+      // Tentative via QRCode.js si chargé
+      if (typeof window.QRCode !== 'undefined') {
+        try {
+          new QRCode(container, {
+            text: payloadString,
+            width: size,
+            height: size,
+            colorDark: '#063729',
+            colorLight: '#FFFFFF',
+            correctLevel: QRCode.CorrectLevel.M
+          });
+          return;
+        } catch (err) {
+          console.warn('Repli sur le générateur QR SVG interne.', err);
+        }
+      }
+
+      // Solution de repli autonome : matrice QR stylisée déterministe basée sur le hash de la donnée
+      const gridSize = 21;
+      let hash = 2166136261;
+      for (let i = 0; i < payloadString.length; i++) {
+        hash ^= payloadString.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+
+      let rects = '';
+      const cell = size / gridSize;
+
+      function isFinder(r, c) {
+        return (r < 7 && c < 7) || (r < 7 && c >= gridSize - 7) || (r >= gridSize - 7 && c < 7);
+      }
+
+      for (let r = 0; r < gridSize; r++) {
+        for (let c = 0; c < gridSize; c++) {
+          if (isFinder(r, c)) continue;
+          const seed = Math.abs(Math.sin((r * 31 + c * 17) ^ hash));
+          if (seed > 0.48) {
+            rects += `<rect x="${(c * cell).toFixed(1)}" y="${(r * cell).toFixed(1)}" width="${cell.toFixed(1)}" height="${cell.toFixed(1)}" rx="1.5" fill="#063729"/>`;
+          }
+        }
+      }
+
+      const drawFinder = (x, y) => `
+        <rect x="${x}" y="${y}" width="${cell * 7}" height="${cell * 7}" rx="6" fill="none" stroke="#063729" stroke-width="${cell}"/>
+        <rect x="${x + cell * 2}" y="${y + cell * 2}" width="${cell * 3}" height="${cell * 3}" rx="3" fill="#0A4D3C"/>
+      `;
+
+      container.innerHTML = `
+        <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg" class="mx-auto">
+          <rect width="${size}" height="${size}" fill="#FFFFFF"/>
+          ${rects}
+          ${drawFinder(cell * 0.5, cell * 0.5)}
+          ${drawFinder(size - cell * 7.5, cell * 0.5)}
+          ${drawFinder(cell * 0.5, size - cell * 7.5)}
+        </svg>
+      `;
+    }
+
+    // ============================================================================
+    // LOGIQUE MÉTIER : AUTHENTIFICATION DÉMO, TRANSFERTS, RECHARGES, ADMIN
+    // ============================================================================
+    function loginAsDemoUser(userId) {
+      const user = state.users.find(u => u.id === userId);
+      if (!user) return;
+      state.currentUserId = user.id;
+      state.isAdminMode = false;
+      state.hideBalance = !!user.settings?.hideBalanceByDefault;
+      saveState();
+      showToast(`Bienvenue, ${user.firstName} !`, 'success');
+      navigate('dashboard');
+    }
+
+    function createDemoAccount(e) {
+      e.preventDefault();
+      const firstName = document.getElementById('reg-firstname').value.trim();
+      const lastName = document.getElementById('reg-lastname').value.trim();
+      const rawPhone = document.getElementById('reg-phone').value.trim();
+      const initialDeposit = Math.min(Math.max(Number(document.getElementById('reg-balance').value) || 0, 0), 1000000);
+
+      if (!firstName || !lastName) {
+        showToast('Veuillez renseigner votre prénom et votre nom.', 'error');
+        return;
+      }
+
+      const phoneCheck = validateCongoPhone(rawPhone);
+      if (!phoneCheck.valid) {
+        showToast('Numéro congolais invalide (ex: +242 06 800 11 22 ou 05...).', 'error');
+        return;
+      }
+
+      const newId = generateYBPId();
+      const today = new Date().toISOString().split('T')[0];
+
+      const newUser = {
+        id: newId,
+        firstName,
+        lastName,
+        phone: phoneCheck.formatted,
+        city: 'Brazzaville',
+        balance: initialDeposit,
+        createdAt: today,
+        settings: {
+          hideBalanceByDefault: false,
+          notifications: true,
+          privacyHideDirectory: false
+        }
+      };
+
+      state.users.push(newUser);
+
+      if (initialDeposit > 0) {
+        state.transactions.unshift({
+          id: generateId('TXN'),
+          userId: newId,
+          type: 'TOPUP',
+          direction: 'CREDIT',
+          amount: initialDeposit,
+          fee: 0,
+          total: initialDeposit,
+          counterpartyName: 'Dotation initiale Démo',
+          counterpartyId: 'SYSTEM-DEMO',
+          network: 'YA BISO PAY',
+          note: 'Solde fictif de bienvenue',
+          status: 'COMPLETED',
+          timestamp: new Date().toISOString(),
+          isDemo: true
+        });
+      }
+
+      saveState();
+      loginAsDemoUser(newId);
+    }
+
+    function enterAdminDemo() {
+      stopCamera();
+      state.isAdminMode = true;
+      state.currentUserId = null;
+      state.currentView = 'admin';
+      saveState();
+      showToast('Mode Administration Démo activé.', 'warning');
+      render();
+    }
+
+    function logout() {
+      stopCamera();
+      state.currentUserId = null;
+      state.isAdminMode = false;
+      state.currentView = 'auth';
+      saveState();
+      render();
+    }
+
+    // Exécution d'un transfert interne YA BISO PAIE -> YA BISO PAIE
+    function executeInternalTransfer(recipientId, amount, note) {
+      if (state.isProcessingTx) return;
+      const sender = getCurrentUser();
+      const recipient = state.users.find(u => u.id.toUpperCase() === recipientId.trim().toUpperCase());
+      const numAmount = Math.round(Number(amount));
+
+      if (!sender) return;
+      if (!recipient) {
+        showToast('Destinataire YA BISO PAIE introuvable dans les comptes démo.', 'error');
+        return;
+      }
+      if (recipient.id === sender.id) {
+        showToast('Impossible d’effectuer un transfert vers votre propre compte.', 'error');
+        return;
+      }
+      if (isNaN(numAmount) || numAmount < 100) {
+        showToast('Le montant minimum est de 100 FCFA.', 'error');
+        return;
+      }
+      if (numAmount > sender.balance) {
+        showToast('Solde disponible insuffisant pour cette opération.', 'error');
+        return;
+      }
+
+      state.isProcessingTx = true;
+      closeModal();
+
+      setTimeout(() => {
+        const txBaseId = generateId('TXN');
+        const now = new Date().toISOString();
+
+        // Débit expéditeur & crédit destinataire
+        sender.balance -= numAmount;
+        recipient.balance += numAmount;
+
+        // Historique expéditeur
+        state.transactions.unshift({
+          id: txBaseId,
+          userId: sender.id,
+          type: 'TRANSFER_OUT',
+          direction: 'DEBIT',
+          amount: numAmount,
+          fee: 0,
+          total: numAmount,
+          counterpartyName: `${recipient.firstName} ${recipient.lastName}`,
+          counterpartyId: recipient.id,
+          network: 'YA BISO PAY',
+          note: note || 'Transfert interne démo',
+          status: 'COMPLETED',
+          timestamp: now,
+          isDemo: true
+        });
+
+        // Historique destinataire
+        state.transactions.unshift({
+          id: `${txBaseId}-R`,
+          userId: recipient.id,
+          type: 'TRANSFER_IN',
+          direction: 'CREDIT',
+          amount: numAmount,
+          fee: 0,
+          total: numAmount,
+          counterpartyName: `${sender.firstName} ${sender.lastName}`,
+          counterpartyId: sender.id,
+          network: 'YA BISO PAY',
+          note: note || 'Transfert interne démo',
+          status: 'COMPLETED',
+          timestamp: now,
+          isDemo: true
+        });
+
+        // Historique destinataire
+        state.transactions.unshift({
+          id: `${txBaseId}-R`,
+          userId: recipient.id,
+          type: 'TRANSFER_IN',
+          direction: 'CREDIT',
+          amount: numAmount,
+          fee: 0,
+          total: numAmount,
+          counterpartyName: `${sender.firstName} ${sender.lastName}`,
+          counterpartyId: sender.id,
+          network: 'YA BISO PAIE',
+          note: note || 'Transfert interne démo',
+          status: 'COMPLETED',
+          timestamp: now,
+          isDemo: true
+        });
+
+        // Notification pour le destinataire
+        state.notifications.unshift({
+          id: generateId('NOTIF'),
+          userId: recipient.id,
+          title: 'Argent reçu (DÉMO)',
+          body: `${sender.firstName} ${sender.lastName} vous a envoyé ${formatFCFA(numAmount)}.`,
+          time: 'À l’instant',
+          read: false
+        });
+
+        state.sendInternalDraft = { recipientId: '', amount: '', note: '' };
+        state.isProcessingTx = false;
+        saveState();
+
+        showToast(`Transfert de ${formatFCFA(numAmount)} envoyé à ${recipient.firstName} !`, 'success');
+        navigate('dashboard');
+      }, 450);
+    }
+
+    // Exécution simulée d'un transfert externe (MTN ou Airtel)
+    function executeExternalTransfer(networkCode, phoneFormatted, amount, note) {
+      if (state.isProcessingTx) return;
+      const sender = getCurrentUser();
+      const network = state.networks[networkCode];
+      const numAmount = Math.round(Number(amount));
+
+      if (!sender || !network || !network.enabled) {
+        showToast('Ce réseau est actuellement indisponible.', 'error');
+        return;
+      }
+      if (isNaN(numAmount) || numAmount < 500) {
+        showToast('Le montant minimum vers Mobile Money est de 500 FCFA.', 'error');
+        return;
+      }
+
+      const fee = calculateExternalFee(networkCode, numAmount);
+      const totalDebit = numAmount + fee;
+
+      if (totalDebit > sender.balance) {
+        showToast(`Solde insuffisant (Total requis : ${formatFCFA(totalDebit)} frais inclus).`, 'error');
+        return;
+      }
+
+      state.isProcessingTx = true;
+      closeModal();
+
+      setTimeout(() => {
+        const txId = generateId('EXT');
+        const now = new Date().toISOString();
+
+        sender.balance -= totalDebit;
+
+        state.transactions.unshift({
+          id: txId,
+          userId: sender.id,
+          type: 'EXTERNAL_OUT',
+          direction: 'DEBIT',
+          amount: numAmount,
+          fee: fee,
+          total: totalDebit,
+          counterpartyName: phoneFormatted,
+          counterpartyId: phoneFormatted,
+          network: network.name,
+          note: note || `Simulation ${network.shortName}`,
+          status: 'COMPLETED',
+          timestamp: now,
+          isDemo: true
+        });
+
+        state.sendExternalDraft = { network: networkCode, phone: '', amount: '', note: '' };
+        state.isProcessingTx = false;
+        saveState();
+
+        showToast(`Simulation démo enregistrée vers ${network.shortName}.`, 'success');
+        navigate('dashboard');
+      }, 550);
+    }
+
+    // Création d'une demande de recharge (Statut EN ATTENTE par défaut)
+    function createTopupRequest(e) {
+      e.preventDefault();
+      const user = getCurrentUser();
+      if (!user) return;
+
+      const networkCode = state.topupDraft.network;
+      const network = state.networks[networkCode];
+      const amount = Math.round(Number(document.getElementById('topup-amount').value));
+      const rawPhone = document.getElementById('topup-phone').value.trim();
+
+      if (!network || !network.enabled) {
+        showToast('Veuillez sélectionner un réseau actif.', 'error');
+        return;
+      }
+      if (isNaN(amount) || amount < 500 || amount > 2000000) {
+        showToast('Montant invalide (entre 500 FCFA et 2 000 000 FCFA).', 'error');
+        return;
+      }
+
+      const phoneCheck = validateCongoPhone(rawPhone);
+      if (!phoneCheck.valid) {
+        showToast('Numéro Mobile Money congolais invalide.', 'error');
+        return;
+      }
+
+      const reqId = generateId('RCH');
+      const now = new Date().toISOString();
+
+      const newReq = {
+        id: reqId,
+        userId: user.id,
+        userName: `${user.firstName} ${user.lastName}`,
+        amount,
+        network: networkCode,
+        networkName: network.name,
+        payerPhone: phoneCheck.formatted,
+        status: 'PENDING',
+        createdAt: now
+      };
+
+      state.topupRequests.unshift(newReq);
+
+      // Enregistrement dans l'historique en statut PENDING (aucun crédit automatique !)
+      state.transactions.unshift({
+        id: reqId,
+        userId: user.id,
+        type: 'TOPUP',
+        direction: 'CREDIT',
+        amount,
+        fee: 0,
+        total: amount,
+        counterpartyName: `${network.shortName} (${phoneCheck.formatted})`,
+        counterpartyId: reqId,
+        network: network.name,
+        note: 'Demande de recharge en attente de confirmation',
+        status: 'PENDING',
+        timestamp: now,
+        isDemo: true
+      });
+
+      state.activeTopupRequestId = reqId;
+      state.topupDraft = { amount: '', network: networkCode, payerPhone: '' };
+      saveState();
+
+      showToast(`Demande ${reqId} créée (En attente).`, 'info');
+      render();
+    }
+
+    // Simulation de confirmation opérateur pour une demande de recharge (DÉMO UNIQUEMENT)
+    function simulateConfirmTopup(requestId) {
+      const req = state.topupRequests.find(r => r.id === requestId);
+      if (!req || req.status !== 'PENDING') return;
+
+      const user = state.users.find(u => u.id === req.userId);
+      if (!user) return;
+
+      req.status = 'CONFIRMED';
+      user.balance += req.amount;
+
+      const tx = state.transactions.find(t => t.id === req.id);
+      if (tx) {
+        tx.status = 'COMPLETED';
+        tx.note = 'Recharge confirmée (Simulation Démo)';
+      }
+
+      state.notifications.unshift({
+        id: generateId('NOTIF'),
+        userId: user.id,
+        title: 'Recharge confirmée (DÉMO)',
+        body: `Votre portefeuille a été crédité de ${formatFCFA(req.amount)} via ${req.networkName}.`,
+        time: 'À l’instant',
+        read: false
+      });
+
+      saveState();
+      showToast(`Simulation : +${formatFCFA(req.amount)} crédités sur le portefeuille !`, 'success');
+      render();
+    }
+
+    function rejectTopupRequest(requestId) {
+      const req = state.topupRequests.find(r => r.id === requestId);
+      if (!req || req.status !== 'PENDING') return;
+
+      req.status = 'REJECTED';
+      const tx = state.transactions.find(t => t.id === req.id);
+      if (tx) {
+        tx.status = 'FAILED';
+        tx.note = 'Demande de recharge annulée / rejetée';
+      }
+      saveState();
+      showToast(`Demande ${requestId} marquée comme rejetée.`, 'warning');
+      render();
+    }
+
+    // ============================================================================
+    // MODALES TRANSVERSALES (SÉCURITÉ, NOTIFICATIONS, REÇU, QR PLEIN ÉCRAN)
+    // ============================================================================
+    function openSecurityNoticeModal() {
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2.5">
+              <div class="w-10 h-10 rounded-2xl bg-brand-mint text-brand-primary flex items-center justify-center font-bold">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+              </div>
+              <div>
+                <h3 class="font-bold text-slate-900 text-base">Transparence & Sécurité</h3>
+                <p class="text-xs text-slate-500">Environnement de démonstration</p>
+              </div>
+            </div>
+            <button onclick="closeModal()" class="p-2 rounded-full hover:bg-slate-100 text-slate-500">✕</button>
+          </div>
+
+          <div class="space-y-3 text-xs text-slate-600 leading-relaxed bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+            <p><strong class="text-slate-900">1. Prototype non connecté :</strong> YA BISO PAY est présenté ici en version de démonstration interactive. Aucun transfert réel n’est exécuté vers MTN Mobile Money ou Airtel Money.</p>
+            <p><strong class="text-slate-900">2. Stockage local (localStorage) :</strong> Les soldes et transactions affichés sont fictifs et conservés uniquement dans votre navigateur. Ce stockage peut être effacé ou modifié localement et ne constitue pas une base bancaire sécurisée.</p>
+            <p><strong class="text-slate-900">3. Protection des données :</strong> Conformément aux bonnes pratiques fintech, cette application ne demande jamais votre code PIN Mobile Money, ni votre mot de passe opérateur.</p>
+            <p><strong class="text-slate-900">4. Évolution réglementaire :</strong> L’architecture est conçue pour intégrer ultérieurement des agrégateurs agréés, une authentification forte, ainsi que les contrôles KYC / AML en République du Congo.</p>
+          </div>
+
+          <button onclick="closeModal()" class="mt-5 w-full py-3.5 rounded-2xl bg-brand-primary text-white font-semibold text-sm hover:bg-brand-deep transition">
+            J’ai compris
+          </button>
+        </div>
+      `);
+    }
+
+    function openNotificationsModal() {
+      const user = getCurrentUser();
+      if (!user) return;
+      const userNotifs = state.notifications.filter(n => n.userId === user.id);
+      userNotifs.forEach(n => n.read = true);
+      saveState();
+
+      const listHtml = userNotifs.length === 0
+        ? `<div class="py-10 text-center text-slate-400 text-sm">Aucune notification pour le moment.</div>`
+        : userNotifs.map(n => `
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="font-semibold text-xs text-slate-900">${n.title}</span>
+                <span class="text-[10px] text-slate-400">${n.time}</span>
+              </div>
+              <p class="text-xs text-slate-600 leading-relaxed">${n.body}</p>
+            </div>
+          `).join('');
+
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-slate-900 text-base">Notifications</h3>
+            <button onclick="closeModal(); render();" class="p-2 rounded-full hover:bg-slate-100 text-slate-500">✕</button>
+          </div>
+          <div class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+            ${listHtml}
+          </div>
+          <button onclick="closeModal(); render();" class="mt-5 w-full py-3 rounded-2xl bg-slate-900 text-white font-semibold text-sm">
+            Fermer
+          </button>
+        </div>
+      `);
+    }
+
+    function openReceiptModal(txId) {
+      const tx = state.transactions.find(t => t.id === txId);
+      if (!tx) return;
+
+      const isCredit = tx.direction === 'CREDIT';
+      const statusMap = {
+        COMPLETED: { label: 'Réussi (Démo)', cls: 'bg-emerald-100 text-emerald-800' },
+        PENDING: { label: 'En attente', cls: 'bg-amber-100 text-amber-800' },
+        FAILED: { label: 'Annulé / Échoué', cls: 'bg-rose-100 text-rose-800' }
+      };
+      const st = statusMap[tx.status] || statusMap.COMPLETED;
+
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900">REÇU DE DÉMONSTRATION</span>
+            <button onclick="closeModal()" class="p-2 rounded-full hover:bg-slate-100 text-slate-500">✕</button>
+          </div>
+
+          <div class="text-center py-4 border-b border-dashed border-slate-200">
+            <p class="text-xs text-slate-500 mb-1">${getTxTypeLabel(tx.type)}</p>
+            <p class="text-2xl font-extrabold font-display ${isCredit ? 'text-brand-primary' : 'text-slate-900'}">
+              ${isCredit ? '+' : '-'}${formatFCFA(tx.amount)}
+            </p>
+            <span class="inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold ${st.cls}">${st.label}</span>
+          </div>
+
+          <div class="py-4 space-y-2.5 text-xs">
+            <div class="flex justify-between">
+              <span class="text-slate-500">Référence</span>
+              <span class="font-mono font-semibold text-slate-900">${tx.id}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">Tiers / Compte</span>
+              <span class="font-semibold text-slate-900 text-right">${tx.counterpartyName}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">Réseau</span>
+              <span class="font-semibold text-slate-900">${tx.network}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">Frais appliqués</span>
+              <span class="font-semibold text-slate-900">${formatFCFA(tx.fee)}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">Total opération</span>
+              <span class="font-bold text-slate-900">${formatFCFA(tx.total)}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">Date et heure</span>
+              <span class="font-medium text-slate-700">${formatDateTime(tx.timestamp)}</span>
+            </div>
+            ${tx.note ? `
+              <div class="pt-2 border-t border-slate-100">
+                <span class="text-slate-500 block mb-0.5">Motif :</span>
+                <span class="text-slate-800 font-medium">${tx.note}</span>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="flex gap-2.5 mt-2">
+            <button onclick="copyText('${tx.id}', 'Référence')" class="flex-1 py-3 rounded-2xl border border-slate-200 text-slate-700 font-semibold text-xs hover:bg-slate-50">
+              Copier Réf.
+            </button>
+            <button onclick="closeModal()" class="flex-1 py-3 rounded-2xl bg-brand-primary text-white font-semibold text-xs">
+              Fermer
+            </button>
+          </div>
+        </div>
+      `);
+    }
+
+    function openFullscreenQRModal() {
+      const user = getCurrentUser();
+      if (!user) return;
+      const qrPayload = JSON.stringify({ app: 'YA_BISO_PAY', id: user.id, v: 1 });
+
+      openModal(`
+        <div class="p-6 text-center bg-white">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-bold text-brand-primary uppercase tracking-wider">QR Code Personnel</span>
+            <button onclick="closeModal()" class="p-2 rounded-full hover:bg-slate-100 text-slate-500">✕</button>
+          </div>
+          <p class="text-sm font-bold text-slate-900">${user.firstName} ${user.lastName}</p>
+          <p class="text-xs font-mono text-slate-500 mb-5">${user.id}</p>
+
+          <div class="inline-block p-5 rounded-3xl bg-white border-2 border-brand-primary/20 shadow-lg">
+            <div id="fullscreen-qr-target" class="flex items-center justify-center"></div>
+          </div>
+
+          <p class="text-[11px] text-slate-500 mt-4 max-w-xs mx-auto">
+            Présentez ce code à un utilisateur YA BISO PAIE pour recevoir un transfert instantané (aucune donnée sensible encodée).
+          </p>
+
+          <button onclick="closeModal()" class="mt-5 w-full py-3.5 rounded-2xl bg-brand-primary text-white font-semibold text-sm">
+            Fermer le plein écran
+          </button>
+        </div>
+      `);
+
+      setTimeout(() => renderQRCodeInto('fullscreen-qr-target', qrPayload, 230), 30);
+    }
+
+    // ============================================================================
+    // COMPOSANTS D'INTERFACE : EN-TÊTE, LOGOS, BADGES
+    // ============================================================================
+    function renderBrandLogo(size = 'md') {
+      const dims = size === 'lg' ? 'w-11 h-11 rounded-2xl' : 'w-9 h-9 rounded-xl';
+      return `
+        <div class="flex items-center gap-2.5 select-none">
+          <div class="${dims} wallet-gradient flex items-center justify-center text-white shadow-md shadow-emerald-950/20 shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7V16" />
+              <circle cx="7" cy="7" r="2" fill="currentColor" stroke="none"/>
+            </svg>
+          </div>
+          <div>
+            <div class="font-display font-extrabold tracking-tight text-slate-900 leading-none ${size === 'lg' ? 'text-xl' : 'text-base'}">
+              YA BISO <span class="text-brand-primary">PAY</span>
+            </div>
+            <div class="text-[10px] font-medium text-slate-500 tracking-wide mt-0.5">
+              L’argent circule, simplement.
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSubPageHeader(title, subtitle, backView = 'dashboard') {
+      return `
+        <header class="bg-white/90 backdrop-blur-md sticky top-0 z-20 px-4 py-3.5 border-b border-slate-200/70 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <button onclick="navigate('${backView}')" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200/80 flex items-center justify-center text-slate-700 transition active:scale-95" aria-label="Retour">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <div>
+              <h1 class="font-display font-bold text-base text-slate-900 leading-tight">${title}</h1>
+              ${subtitle ? `<p class="text-[11px] text-slate-500">${subtitle}</p>` : ''}
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-200 text-[10px] font-bold tracking-wider">DÉMO</span>
+        </header>
+      `;
+    }
+
+    function getTxTypeLabel(type) {
+      const labels = {
+        TRANSFER_IN: 'Transfert reçu (YA BISO PAY)',
+        TRANSFER_OUT: 'Transfert envoyé (YA BISO PAY)',
+        EXTERNAL_OUT: 'Transfert Mobile Money (Simulé)',
+        TOPUP: 'Recharge portefeuille'
+      };
+      return labels[type] || 'Opération';
+    }
+
+    // ============================================================================
+    // VUE 1 : CONNEXION / INSCRIPTION DE DÉMONSTRATION
+    // ============================================================================
+    function renderAuthView() {
+      const demoAccountsHtml = state.users.map(u => `
+        <button onclick="loginAsDemoUser('${u.id}')" class="w-full p-3.5 rounded-2xl bg-white hover:bg-emerald-50/60 border border-slate-200/90 hover:border-brand-primary/40 shadow-xs flex items-center justify-between gap-3 transition text-left group active:scale-[0.99]">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-2xl bg-brand-mint text-brand-primary font-display font-bold text-sm flex items-center justify-center shrink-0 group-hover:bg-brand-primary group-hover:text-white transition">
+              ${u.firstName[0]}${u.lastName[0]}
+            </div>
+            <div class="min-w-0">
+              <div class="font-bold text-sm text-slate-900 truncate">${u.firstName} ${u.lastName}</div>
+              <div class="text-xs font-mono text-slate-500">${u.id}</div>
+              <div class="text-[11px] text-slate-400 truncate">${u.city}</div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-display font-extrabold text-sm text-brand-primary">${formatFCFA(u.balance)}</div>
+            <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 mt-0.5">
+              Ouvrir →
+            </span>
+          </div>
+        </button>
+      `).join('');
+
+      return `
+        <div class="flex-1 flex flex-col justify-between p-4 sm:p-6 max-w-lg mx-auto w-full view-enter">
+          <div>
+            <!-- En-tête de marque -->
+            <div class="flex items-center justify-between pt-2 pb-6">
+              ${renderBrandLogo('lg')}
+              <button onclick="enterAdminDemo()" class="px-3 py-1.5 rounded-xl bg-brand-midnight text-white text-xs font-semibold hover:bg-slate-800 transition flex items-center gap-1.5 shadow-sm">
+                <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                Admin Démo
+              </button>
+            </div>
+
+            <!-- Carte Hero Fintech Congo -->
+            <div class="wallet-gradient rounded-3xl p-5 text-white shadow-wallet mb-6 relative overflow-hidden">
+              <div class="wallet-mesh absolute inset-0 opacity-60"></div>
+              <div class="relative z-10">
+                <span class="inline-block px-2.5 py-1 rounded-full bg-white/15 text-emerald-100 text-[11px] font-semibold mb-3">
+                  République du Congo • Brazzaville
+                </span>
+                <h1 class="font-display font-extrabold text-xl sm:text-2xl leading-snug mb-2">
+                  Votre argent. Vos réseaux. Une seule plateforme.
+                </h1>
+                <p class="text-xs text-emerald-100/90 leading-relaxed">
+                  Testez le portefeuille numérique intermédiaire reliant vos échanges entre utilisateurs YA BISO PAIE, MTN Mobile Money et Airtel Money.
+                </p>
+              </div>
+            </div>
+
+            <!-- Connexion rapide 1 clic -->
+            <div class="mb-6">
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="font-display font-bold text-sm text-slate-900">Accès rapide — Comptes de démonstration</h2>
+                <span class="text-[11px] text-slate-500">1 clic</span>
+              </div>
+              <div class="space-y-2.5">
+                ${demoAccountsHtml}
+              </div>
+            </div>
+
+            <!-- Création d'un compte de démonstration -->
+            <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-card mb-6">
+              <h3 class="font-display font-bold text-sm text-slate-900 mb-1">Créer un portefeuille de démonstration</h3>
+              <p class="text-xs text-slate-500 mb-4">Simulez l’ouverture d’un nouveau compte YA BISO PAIE en quelques secondes.</p>
+
+              <form onsubmit="createDemoAccount(event)" class="space-y-3">
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Prénom</label>
+                    <input id="reg-firstname" type="text" required placeholder="Ex: Sarah" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-brand-primary" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Nom</label>
+                    <input id="reg-lastname" type="text" required placeholder="Ex: Massamba" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-brand-primary" />
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-700 mb-1">Numéro mobile (Congo +242)</label>
+                  <input id="reg-phone" type="tel" required placeholder="+242 06 700 12 34" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-brand-primary" />
+                </div>
+
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-700 mb-1">Solde fictif initial (FCFA)</label>
+                  <input id="reg-balance" type="number" min="0" max="1000000" step="500" value="35000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-brand-primary" />
+                </div>
+
+                <button type="submit" class="w-full py-3.5 rounded-2xl bg-brand-primary hover:bg-brand-deep text-white font-semibold text-sm shadow-md shadow-emerald-950/15 transition active:scale-[0.99]">
+                  Créer mon compte démo
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <footer class="text-center pb-4">
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+              Environnement de simulation locale (localStorage). Aucun argent réel n’est engagé. Ne saisissez jamais de code PIN Mobile Money.
+            </p>
+          </footer>
+        </div>
+      `;
+    }
+
+    // ============================================================================
+    // VUE 2 : TABLEAU DE BORD (ACCUEIL)
+    // ============================================================================
+    function toggleBalanceVisibility() {
+      state.hideBalance = !state.hideBalance;
+      render();
+    }
+
+    function renderDashboardView() {
+      const user = getCurrentUser();
+      if (!user) return renderAuthView();
+
+      const unreadCount = state.notifications.filter(n => n.userId === user.id && !n.read).length;
+      const userTransactions = state.transactions.filter(t => t.userId === user.id).slice(0, 5);
+
+      const recentTxHtml = userTransactions.length === 0
+        ? `<div class="bg-white rounded-3xl p-8 text-center border border-slate-200/70">
+             <p class="text-sm font-semibold text-slate-700">Aucune transaction de démonstration</p>
+             <p class="text-xs text-slate-400 mt-1">Effectuez un transfert ou une recharge pour voir votre activité.</p>
+           </div>`
+        : userTransactions.map(tx => {
+            const isCredit = tx.direction === 'CREDIT';
+            const isPending = tx.status === 'PENDING';
+            const isFailed = tx.status === 'FAILED';
+
+            let statusBadge = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Réussi</span>`;
+            if (isPending) statusBadge = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">En attente</span>`;
+            if (isFailed) statusBadge = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">Annulé</span>`;
+
+            return `
+              <button onclick="openReceiptModal('${tx.id}')" class="w-full p-3.5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-3 transition text-left">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${isCredit ? 'bg-emerald-50 text-brand-primary' : 'bg-slate-100 text-slate-700'}">
+                    ${isCredit
+                      ? `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>`
+                      : `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18"/></svg>`
+                    }
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-semibold text-xs sm:text-sm text-slate-900 truncate">${tx.counterpartyName}</div>
+                    <div class="text-[11px] text-slate-500 truncate">${tx.network} • ${formatDateTime(tx.timestamp).split('•')[0]}</div>
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="font-display font-bold text-xs sm:text-sm ${isCredit ? 'text-brand-primary' : 'text-slate-900'}">
+                    ${isCredit ? '+' : '-'}${formatFCFA(tx.amount)}
+                  </div>
+                  <div class="mt-0.5 flex items-center justify-end gap-1">
+                    ${statusBadge}
+                  </div>
+                </div>
+              </button>
+            `;
+          }).join('');
+
+      return `
+        <div class="flex-1 pb-28 view-enter">
+          <!-- En-tête utilisateur -->
+          <header class="px-4 sm:px-6 pt-4 pb-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <button onclick="navigate('profile')" class="w-11 h-11 rounded-2xl bg-brand-primary text-white font-display font-bold text-sm flex items-center justify-center shadow-sm shrink-0">
+                ${user.firstName[0]}${user.lastName[0]}
+              </button>
+              <div>
+                <p class="text-xs text-slate-500">Bonjour,</p>
+                <h1 class="font-display font-extrabold text-lg text-slate-900 leading-tight">${user.firstName} ${user.lastName}</h1>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button onclick="toggleBalanceVisibility()" class="p-2.5 rounded-xl bg-white border border-slate-200/80 text-slate-700 hover:bg-slate-50 transition" title="Afficher ou masquer le solde">
+                ${state.hideBalance
+                  ? `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>`
+                  : `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>`
+                }
+              </button>
+
+              <button onclick="openNotificationsModal()" class="relative p-2.5 rounded-xl bg-white border border-slate-200/80 text-slate-700 hover:bg-slate-50 transition" title="Notifications">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                ${unreadCount > 0 ? `<span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-rose-500"></span>` : ''}
+              </button>
+            </div>
+          </header>
+
+          <div class="px-4 sm:px-6 space-y-6">
+            <!-- Carte Portefeuille YA BISO PAIE -->
+            <section class="wallet-gradient rounded-3xl p-5 sm:p-6 text-white shadow-wallet relative overflow-hidden">
+              <div class="wallet-mesh absolute inset-0 opacity-70"></div>
+              <div class="relative z-10">
+                <div class="flex items-center justify-between gap-2 mb-4">
+                  <div class="flex items-center gap-2">
+                    <span class="font-display font-bold text-xs tracking-wider uppercase text-emerald-200">YA BISO PAIE</span>
+                    <span class="px-2 py-0.5 rounded-md bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10px] font-bold">
+                      SOLDE DÉMO
+                    </span>
+                  </div>
+                  <button onclick="toggleBalanceVisibility()" class="text-xs text-emerald-100/90 hover:text-white underline">
+                    ${state.hideBalance ? 'Afficher' : 'Masquer'}
+                  </button>
+                </div>
+
+                <div class="mb-5">
+                  <p class="text-xs text-emerald-100/80 mb-1">Solde disponible (fictif)</p>
+                  <div class="font-display font-extrabold text-3xl sm:text-4xl tracking-tight">
+                    ${state.hideBalance ? '•••••••• FCFA' : formatFCFA(user.balance)}
+                  </div>
+                </div>
+
+                <div class="pt-3.5 border-t border-white/15 flex items-center justify-between gap-2">
+                  <div>
+                    <span class="text-[10px] uppercase tracking-wider text-emerald-200/80 block">Identifiant YA BISO PAIE</span>
+                    <span class="font-mono font-bold text-sm tracking-wide">${user.id}</span>
+                  </div>
+                  <button onclick="copyText('${user.id}', 'Identifiant')" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold flex items-center gap-1.5 transition active:scale-95">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                    Copier
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <!-- 4 Actions Rapides Principales -->
+            <section>
+              <div class="grid grid-cols-4 gap-2.5 sm:gap-4">
+                <button onclick="navigate('send')" class="flex flex-col items-center gap-2 p-3 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-brand-primary/40 transition active:scale-95">
+                  <div class="w-11 h-11 rounded-2xl bg-brand-mint text-brand-primary flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                  </div>
+                  <span class="text-[11px] font-bold text-slate-800 text-center leading-tight">Envoyer</span>
+                </button>
+
+                <button onclick="navigate('topup')" class="flex flex-col items-center gap-2 p-3 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-brand-primary/40 transition active:scale-95">
+                  <div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                  </div>
+                  <span class="text-[11px] font-bold text-slate-800 text-center leading-tight">Recharger</span>
+                </button>
+
+                <button onclick="navigate('receive')" class="flex flex-col items-center gap-2 p-3 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-brand-primary/40 transition active:scale-95">
+                  <div class="w-11 h-11 rounded-2xl bg-slate-100 text-brand-midnight flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+                  </div>
+                  <span class="text-[11px] font-bold text-slate-800 text-center leading-tight">Recevoir</span>
+                </button>
+
+                <button onclick="navigate('history')" class="flex flex-col items-center gap-2 p-3 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-brand-primary/40 transition active:scale-95">
+                  <div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                  </div>
+                  <span class="text-[11px] font-bold text-slate-800 text-center leading-tight">Historique</span>
+                </button>
+              </div>
+            </section>
+
+            <!-- Passerelle Inter-Réseaux (Aperçu visuel) -->
+            <section class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-brand-primary"></span>
+                  <h2 class="font-display font-bold text-xs text-slate-900">Passerelle Mobile Money</h2>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                  Transférez depuis votre solde YA BISO PAY vers MTN ou Airtel (simulation démo).
+                </p>
+              </div>
+              <button onclick="navigate('send_external')" class="px-3.5 py-2 rounded-xl bg-brand-mint text-brand-primary font-bold text-xs shrink-0 hover:bg-emerald-100 transition">
+                Transférer
+              </button>
+            </section>
+
+            <!-- Transactions récentes -->
+            <section>
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h2 class="font-display font-bold text-sm text-slate-900">Transactions récentes</h2>
+                  <p class="text-[11px] text-slate-400">Données fictives de démonstration</p>
+                </div>
+                <button onclick="navigate('history')" class="text-xs font-bold text-brand-primary hover:underline">
+                  Tout voir →
+                </button>
+              </div>
+
+              <div class="space-y-2.5">
+                ${recentTxHtml}
+              </div>
+            </section>
+          </div>
+        </div>
+      `;
+    }
+
+    // ============================================================================
+    // VUE 3 : ENVOYER DE L'ARGENT (HUB + OPTION A INTERNE + OPTION B EXTERNE)
+    // ============================================================================
+    function renderSendHubView() {
+      const mtnEnabled = state.networks.MTN?.enabled;
+      const airtelEnabled = state.networks.AIRTEL?.enabled;
+
+      return `
+        <div class="flex-1 pb-28 view-enter">
+          ${renderSubPageHeader('Envoyer de l’argent', 'Choisissez le mode de transfert', 'dashboard')}
+
+          <div class="p-4 sm:p-6 space-y-4">
+            <!-- Option A : Transfert interne YA BISO PAY -->
+            <button onclick="navigate('send_internal')" class="w-full p-5 rounded-3xl bg-white hover:bg-emerald-50/40 border-2 border-brand-primary/20 hover:border-brand-primary shadow-card text-left transition group">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3.5">
+                  <div class="w-12 h-12 rounded-2xl wallet-gradient text-white flex items-center justify-center shrink-0 shadow-md">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                  </div>
+                  <div>
+                    <span class="px-2 py-0.5 rounded-md bg-brand-mint text-brand-primary text-[10px] font-bold uppercase">Option A • Gratuit (0 FCFA)</span>
+                    <h2 class="font-display font-bold text-base text-slate-900 mt-1">Vers un compte YA BISO PAY</h2>
+                    <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                      Transfert instantané par identifiant (YBP-242-XXXX) ou par scan de QR Code.
+                    </p>
+                  </div>
+                </div>
+                <span class="text-slate-400 group-hover:text-brand-primary font-bold text-lg">→</span>
+              </div>
+            </button>
+
+            <!-- Option B : Transfert externe Mobile Money -->
+            <div class="p-5 rounded-3xl bg-white border border-slate-200/80 shadow-card">
+              <div class="flex items-center justify-between mb-2">
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold uppercase">Option B • Réseaux externes</span>
+                <span class="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">SIMULATION DÉMO</span>
+              </div>
+              <h2 class="font-display font-bold text-base text-slate-900">Vers un autre réseau Mobile Money</h2>
+              <p class="text-xs text-slate-500 mt-0.5 mb-4 leading-relaxed">
+                Envoyez depuis votre portefeuille YA BISO PAIE vers un numéro MTN ou Airtel au Congo.
+              </p>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                ${mtnEnabled ? `
+                  <button onclick="navigate('send_external', { network: 'MTN' })" class="p-4 rounded-2xl border border-amber-300/80 bg-amber-50/50 hover:bg-amber-100/60 flex items-center justify-between transition text-left">
+                    <div class="flex items-center gap-3">
+                      <div class="w-10 h-10 rounded-xl bg-[#FFCC00] text-slate-950 font-display font-extrabold text-xs flex items-center justify-center shadow-xs">
+                        MTN
+                      </div>
+                      <div>
+                        <div class="font-bold text-sm text-slate-900">MTN Mobile Money</div>
+                        <div class="text-[11px] text-slate-600">Préfixes 06 • Barème démo</div>
+                      </div>
+                    </div>
+                    <span class="font-bold text-slate-700">→</span>
+                  </button>
+                ` : ''}
+
+                ${airtelEnabled ? `
+                  <button onclick="navigate('send_external', { network: 'AIRTEL' })" class="p-4 rounded-2xl border border-rose-200 bg-rose-50/50 hover:bg-rose-100/60 flex items-center justify-between transition text-left">
+                    <div class="flex items-center gap-3">
+                      <div class="w-10 h-10 rounded-xl bg-[#E11D48] text-white font-display font-extrabold text-xs flex items-center justify-center shadow-xs">
+                        Airtel
+                      </div>
+                      <div>
+                        <div class="font-bold text-sm text-slate-900">Airtel Money</div>
+                        <div class="text-[11px] text-slate-600">Préfixes 05 / 04 • Barème démo</div>
+                      </div>
+                    </div>
+                    <span class="font-bold text-slate-700">→</span>
+                  </button>
+                ` : ''}
+
+                ${(!mtnEnabled && !airtelEnabled) ? `
+                  <div class="col-span-2 p-4 rounded-2xl bg-slate-50 text-center text-xs text-slate-500">
+                    Aucun réseau externe n’est actuellement activé dans la configuration de démonstration.
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+
+            <!-- Note architecturale transparente -->
+            <div class="p-4 rounded-2xl bg-slate-900 text-slate-200 text-xs leading-relaxed">
+              <strong class="text-white">Information importante :</strong> Dans cette version de démonstration, les transferts externes vers MTN ou Airtel sont simulés localement et ne déclenchent aucun mouvement financier réel sur les réseaux opérateurs.
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Option A : Transfert interne YA BISO PAIE -> YA BISO PAIE
+    function onInternalRecipientInput(val) {
+      state.sendInternalDraft.recipientId = val;
+      const previewBox = document.getElementById('recipient-lookup-preview');
+      if (!previewBox) return;
+
+      const sender = getCurrentUser();
+      const cleaned = val.trim().toUpperCase();
+      if (!cleaned) {
+        previewBox.innerHTML = `<p class="text-xs text-slate-400">Saisissez un identifiant (ex: YBP-242-3319) ou scannez un QR Code.</p>`;
+        return;
+      }
+
+      const found = state.users.find(u => u.id.toUpperCase() === cleaned);
+      if (!found) {
+        previewBox.innerHTML = `<p class="text-xs text-amber-700 font-medium">Aucun compte démo reconnu pour « ${cleaned} ».</p>`;
+        return;
+      }
+
+      if (found.id === sender.id) {
+        previewBox.innerHTML = `<p class="text-xs text-rose-600 font-semibold">⚠ Vous ne pouvez pas vous envoyer de l’argent à vous-même.</p>`;
+        return;
+      }
+
+      previewBox.innerHTML = `
+        <div class="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl p-2.5">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-brand-primary text-white font-bold text-xs flex items-center justify-center">
+              ${found.firstName[0]}${found.lastName[0]}
+            </div>
+            <div>
+              <div class="text-xs font-bold text-slate-900">${found.firstName} ${found.lastName}</div>
+              <div class="text-[10px] text-emerald-700">Utilisateur YA BISO PAIE vérifié (Démo)</div>
+            </div>
+          </div>
+          <span class="text-emerald-700 font-bold text-xs">✓</span>
+        </div>
+      `;
+    }
+
+    function promptInternalTransferConfirm(e) {
+      e.preventDefault();
+      const sender = getCurrentUser();
+      const recipientId = document.getElementById('int-recipient').value.trim().toUpperCase();
+      const amount = Math.round(Number(document.getElementById('int-amount').value));
+      const note = document.getElementById('int-note').value.trim();
+
+      state.sendInternalDraft = { recipientId, amount, note };
+
+      const recipient = state.users.find(u => u.id.toUpperCase() === recipientId);
+      if (!recipient) {
+        showToast('Destinataire YA BISO PAIE non reconnu dans les comptes démo.', 'error');
+        return;
+      }
+      if (recipient.id === sender.id) {
+        showToast('Transfert vers votre propre compte interdit.', 'error');
+        return;
+      }
+      if (isNaN(amount) || amount < 100) {
+        showToast('Veuillez saisir un montant valide (min. 100 FCFA).', 'error');
+        return;
+      }
+      if (amount > sender.balance) {
+        showToast('Solde disponible insuffisant.', 'error');
+        return;
+      }
+
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-display font-bold text-base text-slate-900">Confirmer le transfert</h3>
+            <button onclick="closeModal()" class="p-2 rounded-full hover:bg-slate-100 text-slate-500">✕</button>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-brand-mint/60 border border-emerald-200 text-center mb-4">
+            <span class="text-[11px] font-semibold text-brand-primary uppercase">Montant à envoyer</span>
+            <div class="font-display font-extrabold text-2xl text-slate-900 mt-0.5">${formatFCFA(amount)}</div>
+            <span class="text-[11px] text-emerald-700 font-medium">Frais YA BISO PAIE : 0 FCFA</span>
+          </div>
+
+          <div class="space-y-2.5 text-xs mb-5">
+            <div class="flex justify-between">
+              <span class="text-slate-500">Bénéficiaire</span>
+              <span class="font-bold text-slate-900">${recipient.firstName} ${recipient.lastName}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">Identifiant</span>
+              <span class="font-mono font-semibold text-slate-800">${recipient.id}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">Motif</span>
+              <span class="font-medium text-slate-800">${note || 'Aucun motif'}</span>
+            </div>
+            <div class="flex justify-between pt-2 border-t border-slate-100">
+              <span class="text-slate-500">Nouveau solde estimé</span>
+              <span class="font-bold text-brand-primary">${formatFCFA(sender.balance - amount)}</span>
+            </div>
+          </div>
+
+          <div class="flex gap-2.5">
+            <button onclick="closeModal()" class="flex-1 py-3.5 rounded-2xl border border-slate-200 text-slate-700 font-semibold text-xs">
+              Modifier
+            </button>
+            <button onclick="executeInternalTransfer('${recipient.id}', ${amount}, '${note.replace(/'/g, "\\'")}')" class="flex-1 py-3.5 rounded-2xl bg-brand-primary hover:bg-brand-deep text-white font-semibold text-xs shadow-md">
+              Confirmer l’envoi
+            </button>
+          </div>
+        </div>
+      `);
+    }
+
+    function renderSendInternalView() {
+      const user = getCurrentUser();
+      const otherUsers = state.users.filter(u => u.id !== user.id);
+
+      const quickContactsHtml = otherUsers.map(u => `
+        <button type="button" onclick="document.getElementById('int-recipient').value='${u.id}'; onInternalRecipientInput('${u.id}');" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-brand-mint text-left transition shrink-0 border border-slate-200/70">
+          <div class="text-xs font-bold text-slate-900">${u.firstName} ${u.lastName[0]}.</div>
+          <div class="text-[10px] font-mono text-slate-500">${u.id}</div>
+        </button>
+      `).join('');
+
+      return `
+        <div class="flex-1 pb-28 view-enter">
+          ${renderSubPageHeader('Transfert YA BISO PAIE', 'Entre utilisateurs de la plateforme', 'send')}
+
+          <div class="p-4 sm:p-6 space-y-5">
+            <!-- Solde disponible -->
+            <div class="px-4 py-3 rounded-2xl bg-brand-deep text-white flex items-center justify-between">
+              <span class="text-xs text-emerald-100">Solde disponible (Démo)</span>
+              <span class="font-display font-bold text-sm">${formatFCFA(user.balance)}</span>
+            </div>
+
+            <!-- Contacts démo rapides -->
+            <div>
+              <span class="block text-[11px] font-semibold text-slate-500 mb-2">Comptes démo disponibles (sélection rapide) :</span>
+              <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                ${quickContactsHtml}
+              </div>
+            </div>
+
+            <form onsubmit="promptInternalTransferConfirm(event)" class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-card space-y-4">
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-xs font-bold text-slate-800">Identifiant du destinataire</label>
+                  <button type="button" onclick="navigate('receive', { receiveTab: 'scan_qr' })" class="text-xs font-bold text-brand-primary flex items-center gap-1 hover:underline">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+                    Scanner QR
+                  </button>
+                </div>
+                <input id="int-recipient" type="text" required value="${state.sendInternalDraft.recipientId}" oninput="onInternalRecipientInput(this.value)" placeholder="Ex: YBP-242-3319" class="w-full px-4 py-3 rounded-2xl border border-slate-200 font-mono text-sm uppercase focus:outline-none focus:border-brand-primary" />
+                <div id="recipient-lookup-preview" class="mt-2"></div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-800 mb-1.5">Montant (FCFA)</label>
+                <input id="int-amount" type="number" required min="100" step="50" value="${state.sendInternalDraft.amount}" placeholder="Ex: 5000" class="w-full px-4 py-3 rounded-2xl border border-slate-200 font-display font-bold text-lg focus:outline-none focus:border-brand-primary" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-800 mb-1.5">Motif (facultatif)</label>
+                <input id="int-note" type="text" maxlength="60" value="${state.sendInternalDraft.note}" placeholder="Ex: Participation, facture, cadeau..." class="w-full px-4 py-3 rounded-2xl border border-slate-200 text-sm focus:outline-none focus:border-brand-primary" />
+              </div>
+
+              <button type="submit" class="w-full py-4 rounded-2xl bg-brand-primary hover:bg-brand-deep text-white font-bold text-sm shadow-lg shadow-emerald-950/15 transition active:scale-[0.99]">
+                Continuer vers le récapitulatif
+              </button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    // Option B : Transfert externe vers MTN Mobile Money ou Airtel Money
+    function updateExternalFeePreview() {
+      const networkCode = state.selectedExternalNetwork;
+      const amountVal = Number(document.getElementById('ext-amount')?.value) || 0;
+      const fee = calculateExternalFee(networkCode, amountVal);
+      const total = amountVal + fee;
+
+      const feeEl = document.getElementById('ext-fee-val');
+      const totalEl = document.getElementById('ext-total-val');
+      if (feeEl) feeEl.textContent = formatFCFA(fee);
+      if (totalEl) totalEl.textContent = formatFCFA(total);
+    }
+
+    function promptExternalTransferConfirm(e) {
+      e.preventDefault();
+      const sender = getCurrentUser();
+      const networkCode = state.selectedExternalNetwork;
+      const network = state.networks[networkCode];
+      const rawPhone = document.getElementById('ext-phone').value.trim();
+      const amount = Math.round(Number(document.getElementById('ext-amount').value));
+      const note = document.getElementById('ext-note').value.trim();
+
+      if (!network || !network.enabled) {
+        showToast('Ce réseau est actuellement désactivé.', 'error');
+        return;
+      }
+
+      const phoneCheck = validateCongoPhone(rawPhone);
+      if (!phoneCheck.valid) {
+        showToast('Numéro congolais invalide (ex: +242 06 500 11 22 ou 05...).', 'error');
+        return;
+      }
+
+      if (isNaN(amount) || amount < 500) {
+        showToast('Montant minimum : 500 FCFA.', 'error');
+        return;
+      }
+
+      const fee = calculateExternalFee(networkCode, amount);
+      const total = amount + fee;
+
+      if (total > sender.balance) {
+        showToast(`Solde insuffisant. Total à débiter : ${formatFCFA(total)}.`, 'error');
+        return;
+      }
+
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+              SIMULATION DÉMO EXTERNE
+            </span>
+            <button onclick="closeModal()" class="p-2 rounded-full hover:bg-slate-100 text-slate-500">✕</button>
+          </div>
+
+          <h3 class="font-display font-bold text-base text-slate-900 mb-3">Récapitulatif du transfert</h3>
+
+          <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs mb-4">
+            <div class="flex justify-between">
+              <span class="text-slate-500">Réseau destinataire</span>
+              <span class="font-bold text-slate-900">${network.name}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">Numéro destinataire</span>
+              <span class="font-mono font-bold text-slate-900">${phoneCheck.formatted}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">Montant envoyé</span>
+              <span class="font-semibold text-slate-900">${formatFCFA(amount)}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">Frais (Barème démo)</span>
+              <span class="font-semibold text-amber-700">${formatFCFA(fee)}</span>
+            </div>
+            <div class="flex justify-between pt-2 border-t border-slate-200 text-sm">
+              <span class="font-bold text-slate-800">Total à débiter</span>
+              <span class="font-display font-extrabold text-brand-primary">${formatFCFA(total)}</span>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed mb-5">
+            <strong>Mentions Démo :</strong> Aucun transfert réel n’est exécuté vers ${network.name} sans intégration officielle avec l’opérateur ou un agrégateur agréé.
+          </div>
+
+          <div class="flex gap-2.5">
+            <button onclick="closeModal()" class="flex-1 py-3.5 rounded-2xl border border-slate-200 text-slate-700 font-semibold text-xs">
+              Annuler
+            </button>
+            <button onclick="executeExternalTransfer('${networkCode}', '${phoneCheck.formatted}', ${amount}, '${note.replace(/'/g, "\\'")}')" class="flex-1 py-3.5 rounded-2xl bg-brand-primary hover:bg-brand-deep text-white font-semibold text-xs shadow-md">
+              Simuler l’envoi
+            </button>
+          </div>
+        </div>
+      `);
+    }
+
+    function renderSendExternalView() {
+      const user = getCurrentUser();
+      const availableNets = Object.values(state.networks).filter(n => n.enabled);
+      if (availableNets.length > 0 && !state.networks[state.selectedExternalNetwork]?.enabled) {
+        state.selectedExternalNetwork = availableNets[0].code;
+      }
+      const currentNet = state.networks[state.selectedExternalNetwork];
+
+      const networkTabsHtml = availableNets.map(net => {
+        const isSelected = net.code === state.selectedExternalNetwork;
+        return `
+          <button type="button" onclick="state.selectedExternalNetwork='${net.code}'; render();" class="p-3.5 rounded-2xl border-2 text-left transition flex items-center gap-3 ${isSelected ? 'border-brand-primary bg-brand-mint/40' : 'border-slate-200 bg-white hover:bg-slate-50'}">
+            <div class="w-9 h-9 rounded-xl font-display font-extrabold text-[11px] flex items-center justify-center shrink-0" style="background:${net.color}; color:${net.textColor}">
+              ${net.code === 'MTN' ? 'MTN' : 'Airtel'}
+            </div>
+            <div class="min-w-0">
+              <div class="font-bold text-xs text-slate-900 truncate">${net.shortName}</div>
+              <div class="text-[10px] text-slate-500">
+                Frais démo : ${net.feeType === 'percent' ? net.feeValue + '%' : formatFCFA(net.feeValue)}
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      return `
+        <div class="flex-1 pb-28 view-enter">
+          ${renderSubPageHeader('Transfert Mobile Money', 'Passerelle externe simulée (Démo)', 'send')}
+
+          <div class="p-4 sm:p-6 space-y-5">
+            <div class="px-4 py-3 rounded-2xl bg-brand-deep text-white flex items-center justify-between">
+              <span class="text-xs text-emerald-100">Solde YA BISO PAY (Démo)</span>
+              <span class="font-display font-bold text-sm">${formatFCFA(user.balance)}</span>
+            </div>
+
+            <!-- Sélecteur de réseau -->
+            <div>
+              <label class="block text-xs font-bold text-slate-800 mb-2">1. Choisissez le réseau destinataire</label>
+              <div class="grid grid-cols-2 gap-3">
+                ${networkTabsHtml}
+              </div>
+            </div>
+
+            ${currentNet ? `
+              <form onsubmit="promptExternalTransferConfirm(event)" class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-card space-y-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-800 mb-1.5">2. Numéro ${currentNet.name} (Congo)</label>
+                  <input id="ext-phone" type="tel" required placeholder="${currentNet.code === 'MTN' ? '+242 06 600 11 22' : '+242 05 500 11 22'}" class="w-full px-4 py-3 rounded-2xl border border-slate-200 font-mono text-sm focus:outline-none focus:border-brand-primary" />
+                  <p class="text-[11px] text-slate-400 mt-1">Format accepté : +242 06/05/04 XX XX XX</p>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-800 mb-1.5">3. Montant à transférer (FCFA)</label>
+                  <input id="ext-amount" type="number" required min="500" step="100" oninput="updateExternalFeePreview()" placeholder="Ex: 10000" class="w-full px-4 py-3 rounded-2xl border border-slate-200 font-display font-bold text-lg focus:outline-none focus:border-brand-primary" />
+                </div>
+
+                <!-- Encadré dynamique des frais de démonstration -->
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-1.5 text-xs">
+                  <div class="flex items-center justify-between text-[11px] text-amber-800 font-semibold mb-1">
+                    <span>Barème de démonstration configurable</span>
+                    <span>${currentNet.feeType === 'percent' ? `${currentNet.feeValue}% (min. ${currentNet.minFee} FCFA)` : formatFCFA(currentNet.feeValue)}</span>
+                  </div>
+                  <div class="flex justify-between text-slate-600">
+                    <span>Frais de service estimés :</span>
+                    <span id="ext-fee-val" class="font-bold text-slate-900">0 FCFA</span>
+                  </div>
+                  <div class="flex justify-between pt-1.5 border-t border-slate-200 text-sm">
+                    <span class="font-bold text-slate-800">Total à débiter :</span>
+                    <span id="ext-total-val" class="font-display font-extrabold text-brand-primary">0 FCFA</span>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-800 mb-1.5">Motif (facultatif)</label>
+                  <input id="ext-note" type="text" maxlength="60" placeholder="Ex: Envoi familial" class="w-full px-4 py-3 rounded-2xl border border-slate-200 text-sm focus:outline-none focus:border-brand-primary" />
+                </div>
+
+                <button type="submit" class="w-full py-4 rounded-2xl bg-brand-primary hover:bg-brand-deep text-white font-bold text-sm shadow-lg shadow-emerald-950/15 transition">
+                  Vérifier et simuler le transfert
+                </button>
+              </form>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    // ============================================================================
+    // VUE 4 : RECHARGER MON COMPTE (DEMANDE ASYNCHRONE + CONFIRMATION DÉMO)
+    // ============================================================================
+    function renderTopupView() {
+      const user = getCurrentUser();
+      const userRequests = state.topupRequests.filter(r => r.userId === user.id);
+      const availableNets = Object.values(state.networks).filter(n => n.enabled);
+
+      const requestsHtml = userRequests.length === 0
+        ? `<p class="text-xs text-slate-400 text-center py-6">Aucune demande de recharge enregistrée.</p>`
+        : userRequests.map(req => {
+            const isPending = req.status === 'PENDING';
+            const isConfirmed = req.status === 'CONFIRMED';
+
+            return `
+              <div class="p-4 rounded-2xl bg-white border ${isPending ? 'border-amber-300 shadow-xs' : 'border-slate-200/80'} space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-mono font-bold text-xs text-slate-900">${req.id}</span>
+                      ${isPending
+                        ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold">En attente</span>`
+                        : isConfirmed
+                          ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Confirmée (Démo)</span>`
+                          : `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">Rejetée</span>`
+                      }
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1">Source : <strong>${req.networkName}</strong> (${req.payerPhone})</p>
+                    <p class="text-[11px] text-slate-400">${formatDateTime(req.createdAt)}</p>
+                  </div>
+                  <div class="font-display font-extrabold text-base text-brand-primary">
+                    +${formatFCFA(req.amount)}
+                  </div>
+                </div>
+
+                ${isPending ? `
+                  <div class="pt-2.5 border-t border-slate-100">
+                    <p class="text-[11px] text-slate-600 mb-2.5 leading-relaxed">
+                      Dans la version réelle, le portefeuille n’est crédité qu’après confirmation sécurisée de l’opérateur Mobile Money.
+                    </p>
+                    <button onclick="simulateConfirmTopup('${req.id}')" class="w-full py-2.5 px-3 rounded-xl bg-brand-midnight hover:bg-slate-800 text-white font-semibold text-xs transition">
+                      Simuler la confirmation opérateur (DÉMO)
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('');
+
+      return `
+        <div class="flex-1 pb-28 view-enter">
+          ${renderSubPageHeader('Recharger mon compte', 'Alimentation via Mobile Money', 'dashboard')}
+
+          <div class="p-4 sm:p-6 space-y-5">
+            <!-- Explication transparente du mécanisme -->
+            <div class="p-4 rounded-2xl bg-brand-mint/70 border border-emerald-200 text-xs text-slate-800 leading-relaxed">
+              <strong class="text-brand-deep block mb-1">Comment fonctionne la recharge YA BISO PAY ?</strong>
+              Créez une demande de recharge en indiquant le numéro MTN ou Airtel qui effectuera le dépôt. Votre solde reste inchangé (statut <em>En attente</em>) tant qu’une confirmation fiable n’a pas été reçue.
+            </div>
+
+            <!-- Formulaire de demande -->
+            <form onsubmit="createTopupRequest(event)" class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-card space-y-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-800 mb-2">1. Source de paiement Mobile Money</label>
+                <div class="grid grid-cols-2 gap-2.5">
+                  ${availableNets.map(net => `
+                    <button type="button" onclick="state.topupDraft.network='${net.code}'; render();" class="p-3 rounded-2xl border-2 text-left flex items-center gap-2.5 transition ${state.topupDraft.network === net.code ? 'border-brand-primary bg-brand-mint/40' : 'border-slate-200 bg-white'}">
+                      <span class="w-8 h-8 rounded-lg font-display font-extrabold text-[10px] flex items-center justify-center shrink-0" style="background:${net.color}; color:${net.textColor}">
+                        ${net.code === 'MTN' ? 'MTN' : 'Airtel'}
+                      </span>
+                      <span class="font-bold text-xs text-slate-900">${net.shortName}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-800 mb-1.5">2. Montant souhaité (FCFA)</label>
+                <input id="topup-amount" type="number" required min="500" max="2000000" step="500" placeholder="Ex: 25000" class="w-full px-4 py-3 rounded-2xl border border-slate-200 font-display font-bold text-lg focus:outline-none focus:border-brand-primary" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-800 mb-1.5">3. Numéro Mobile Money du payeur</label>
+                <input id="topup-phone" type="tel" required value="${user.phone}" placeholder="+242 06 800 00 00" class="w-full px-4 py-3 rounded-2xl border border-slate-200 font-mono text-sm focus:outline-none focus:border-brand-primary" />
+              </div>
+
+              <button type="submit" class="w-full py-4 rounded-2xl bg-brand-primary hover:bg-brand-deep text-white font-bold text-sm shadow-lg shadow-emerald-950/15 transition">
+                Générer la demande de recharge
+              </button>
+            </form>
+
+            <!-- Liste des demandes de recharge -->
+            <div>
+              <h2 class="font-display font-bold text-sm text-slate-900 mb-3">Mes demandes de recharge</h2>
+              <div class="space-y-3">
+                ${requestsHtml}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ============================================================================
+    // VUE 5 : RECEVOIR DE L'ARGENT & SCANNER QR CODE
+    // ============================================================================
+    function shareUserIdentifier() {
+      const user = getCurrentUser();
+      if (!user) return;
+      const shareText = `Voici mon identifiant YA BISO PAY pour m’envoyer de l’argent simplement : ${user.id} (${user.firstName} ${user.lastName})`;
+
+      if (navigator.share) {
+        navigator.share({
+          title: 'Mon identifiant YA BISO PAIE',
+          text: shareText
+        }).catch(() => {});
+      } else {
+        copyText(shareText, 'Message de partage');
+      }
+    }
+
+    function processScannedQRString(rawString) {
+      let extractedId = rawString.trim().toUpperCase();
+      try {
+        const parsed = JSON.parse(rawString);
+        if (parsed && parsed.app === 'YA_BISO_PAY' && parsed.id) {
+          extractedId = String(parsed.id).trim().toUpperCase();
+        }
+      } catch {
+        // Si ce n'est pas du JSON, on vérifie si la chaîne contient YBP-242-XXXX
+        const match = extractedId.match(/YBP-242-\d{4}/);
+        if (match) extractedId = match[0];
+      }
+
+      const sender = getCurrentUser();
+      const targetUser = state.users.find(u => u.id.toUpperCase() === extractedId);
+
+      if (!targetUser) {
+        showToast(`QR Code non reconnu dans les comptes démo (${extractedId}).`, 'error');
+        return;
+      }
+      if (targetUser.id === sender.id) {
+        showToast('Vous avez scanné votre propre QR Code.', 'warning');
+        return;
+      }
+
+      stopCamera();
+      showToast(`Destinataire reconnu : ${targetUser.firstName} ${targetUser.lastName}`, 'success');
+      navigate('send_internal', { recipientId: targetUser.id });
+    }
+
+    async function startQRScannerCamera() {
+      const videoEl = document.getElementById('qr-video-preview');
+      const statusEl = document.getElementById('qr-camera-status');
+      if (!videoEl || !statusEl) return;
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusEl.innerHTML = `<span class="text-amber-700 font-semibold">Caméra non accessible sur ce navigateur ou contexte non HTTPS. Utilisez la sélection rapide ou la saisie manuelle ci-dessous.</span>`;
+        return;
+      }
+
+      try {
+        statusEl.textContent = 'Demande d’accès à la caméra...';
+        activeCameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment' }
+        });
+        videoEl.srcObject = activeCameraStream;
+        await videoEl.play();
+        statusEl.innerHTML = `<span class="text-emerald-700 font-semibold">Caméra active — Cadrez un QR Code YA BISO PAIE.</span>`;
+
+        // Utilisation de BarcodeDetector natif si supporté par le navigateur mobile
+        if ('BarcodeDetector' in window) {
+          const detector = new BarcodeDetector({ formats: ['qr_code'] });
+          qrScanInterval = setInterval(async () => {
+            try {
+              const barcodes = await detector.detect(videoEl);
+              if (barcodes && barcodes.length > 0) {
+                processScannedQRString(barcodes[0].rawValue);
+              }
+            } catch {}
+          }, 600);
+        } else {
+          statusEl.innerHTML = `<span class="text-slate-600">Aperçu caméra actif. Si la lecture auto n’est pas supportée par Safari iOS, utilisez un test rapide ci-dessous.</span>`;
+        }
+      } catch (err) {
+        statusEl.innerHTML = `<span class="text-rose-700 font-medium">Permission caméra refusée ou indisponible. Utilisez l’alternative manuelle ci-dessous.</span>`;
+      }
+    }
+
+    function renderReceiveView() {
+      const user = getCurrentUser();
+      const isScanTab = state.receiveTab === 'scan_qr';
+      const otherUsers = state.users.filter(u => u.id !== user.id);
+
+      return `
+        <div class="flex-1 pb-28 view-enter">
+          ${renderSubPageHeader('Recevoir & QR Code', 'Partagez ou scannez un identifiant', 'dashboard')}
+
+          <div class="p-4 sm:p-6 space-y-5">
+            <!-- Onglets Mon QR / Scanner -->
+            <div class="grid grid-cols-2 p-1 rounded-2xl bg-slate-200/80">
+              <button onclick="stopCamera(); state.receiveTab='my_qr'; render();" class="py-2.5 rounded-xl text-xs font-bold transition ${!isScanTab ? 'bg-white text-brand-primary shadow-xs' : 'text-slate-600'}">
+                Mon QR Code
+              </button>
+              <button onclick="state.receiveTab='scan_qr'; render();" class="py-2.5 rounded-xl text-xs font-bold transition ${isScanTab ? 'bg-white text-brand-primary shadow-xs' : 'text-slate-600'}">
+                Scanner un QR
+              </button>
+            </div>
+
+            ${!isScanTab ? `
+              <!-- Onglet 1 : Afficher mon QR Code personnel -->
+              <div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-card text-center">
+                <span class="inline-block px-3 py-1 rounded-full bg-brand-mint text-brand-primary text-[11px] font-bold mb-3">
+                  YA BISO PAY • COMPTE PERSONNEL
+                </span>
+                <h2 class="font-display font-extrabold text-lg text-slate-900">${user.firstName} ${user.lastName}</h2>
+                <p class="font-mono text-sm font-bold text-brand-primary mt-0.5 mb-5">${user.id}</p>
+
+                <!-- Conteneur QR Code -->
+                <div onclick="openFullscreenQRModal()" class="cursor-pointer inline-block p-4 rounded-3xl bg-white border-2 border-slate-100 shadow-inner hover:border-brand-primary/40 transition">
+                  <div id="user-personal-qr" class="flex items-center justify-center"></div>
+                </div>
+
+                <p class="text-[11px] text-slate-400 mt-3">
+                  Appuyez sur le QR Code pour l’afficher en plein écran.
+                </p>
+
+                <div class="grid grid-cols-2 gap-3 mt-6">
+                  <button onclick="copyText('${user.id}', 'Identifiant')" class="py-3.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200/80 text-slate-900 font-bold text-xs flex items-center justify-center gap-2 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                    Copier ID
+                  </button>
+                  <button onclick="shareUserIdentifier()" class="py-3.5 px-4 rounded-2xl bg-brand-primary hover:bg-brand-deep text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+                    Partager
+                  </button>
+                </div>
+              </div>
+            ` : `
+              <!-- Onglet 2 : Scanner QR Code (Caméra + Simulation démo) -->
+              <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-card space-y-4">
+                <div class="relative rounded-2xl bg-slate-950 aspect-square max-h-64 mx-auto overflow-hidden flex items-center justify-center">
+                  <video id="qr-video-preview" playsinline muted class="w-full h-full object-cover"></video>
+                  <!-- Viseur -->
+                  <div class="absolute inset-8 border-2 border-emerald-400/80 rounded-2xl pointer-events-none">
+                    <div class="scanner-laser absolute left-2 right-2 h-0.5 bg-emerald-400 shadow-[0_0_8px_#34d399]"></div>
+                  </div>
+                </div>
+
+                <p id="qr-camera-status" class="text-xs text-center text-slate-600">Initialisation du scanner...</p>
+
+                <!-- Alternative manuelle & Simulation de scan d'un compte démo -->
+                <div class="pt-3 border-t border-slate-100 space-y-3">
+                  <p class="text-xs font-bold text-slate-800">Test rapide : Simuler le scan d’un bénéficiaire démo</p>
+                  <div class="grid grid-cols-1 gap-2">
+                    ${otherUsers.map(u => `
+                      <button onclick="processScannedQRString('${u.id}')" class="p-3 rounded-xl bg-brand-mint/50 hover:bg-brand-mint border border-emerald-200 flex items-center justify-between text-left transition">
+                        <div>
+                          <span class="text-xs font-bold text-slate-900">${u.firstName} ${u.lastName}</span>
+                          <span class="block text-[10px] font-mono text-slate-600">${u.id}</span>
+                        </div>
+                        <span class="text-xs font-bold text-brand-primary">Simuler Scan →</span>
+                      </button>
+                    `).join('')}
+                  </div>
+
+                  <div class="pt-2">
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Ou saisir manuellement un identifiant :</label>
+                    <div class="flex gap-2">
+                      <input id="manual-qr-id" type="text" placeholder="YBP-242-XXXX" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono text-xs uppercase" />
+                      <button onclick="processScannedQRString(document.getElementById('manual-qr-id').value)" class="px-4 py-2.5 rounded-xl bg-brand-midnight text-white font-semibold text-xs">
+                        Valider
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    // ============================================================================
+    // VUE 6 : HISTORIQUE DÉTAILLÉ & FILTRES
+    // ============================================================================
+    function renderHistoryView() {
+      const user = getCurrentUser();
+      let list = state.transactions.filter(t => t.userId === user.id);
+
+      if (state.historyFilterType !== 'ALL') {
+        list = list.filter(t => t.type === state.historyFilterType);
+      }
+      if (state.historyFilterStatus !== 'ALL') {
+        list = list.filter(t => t.status === state.historyFilterStatus);
+      }
+
+      const itemsHtml = list.length === 0
+        ? `<div class="bg-white rounded-3xl p-10 text-center border border-slate-200/70">
+             <p class="text-sm font-bold text-slate-800">Aucune opération trouvée</p>
+             <p class="text-xs text-slate-400 mt-1">Essayez de modifier vos filtres de recherche.</p>
+           </div>`
+        : list.map(tx => {
+            const isCredit = tx.direction === 'CREDIT';
+            const statusBadges = {
+              COMPLETED: '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">Réussi</span>',
+              PENDING: '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">En attente</span>',
+              FAILED: '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">Échoué / Annulé</span>'
+            };
+
+            return `
+              <button onclick="openReceiptModal('${tx.id}')" class="w-full p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 shadow-2xs text-left transition">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 mb-1">
+                      <span class="font-mono text-[10px] text-slate-400">${tx.id}</span>
+                      ${statusBadges[tx.status] || ''}
+                    </div>
+                    <div class="font-bold text-sm text-slate-900 truncate">${tx.counterpartyName}</div>
+                    <div class="text-xs text-slate-500 mt-0.5">${getTxTypeLabel(tx.type)}</div>
+                    <div class="text-[11px] text-slate-400 mt-1">${tx.network} • ${formatDateTime(tx.timestamp)}</div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="font-display font-extrabold text-sm ${isCredit ? 'text-brand-primary' : 'text-slate-900'}">
+                      ${isCredit ? '+' : '-'}${formatFCFA(tx.amount)}
+                    </div>
+                    ${tx.fee > 0 ? `<div class="text-[10px] text-slate-400 mt-0.5">Frais : ${formatFCFA(tx.fee)}</div>` : ''}
+                  </div>
+                </div>
+              </button>
+            `;
+          }).join('');
+
+      return `
+        <div class="flex-1 pb-28 view-enter">
+          ${renderSubPageHeader('Historique complet', `${list.length} opération(s) affichée(s)`, 'dashboard')}
+
+          <div class="p-4 sm:p-6 space-y-4">
+            <!-- Filtres -->
+            <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Type d’opération</label>
+                <select onchange="state.historyFilterType=this.value; render();" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800">
+                  <option value="ALL" ${state.historyFilterType === 'ALL' ? 'selected' : ''}>Tous les types</option>
+                  <option value="TRANSFER_OUT" ${state.historyFilterType === 'TRANSFER_OUT' ? 'selected' : ''}>Transferts envoyés</option>
+                  <option value="TRANSFER_IN" ${state.historyFilterType === 'TRANSFER_IN' ? 'selected' : ''}>Transferts reçus</option>
+                  <option value="EXTERNAL_OUT" ${state.historyFilterType === 'EXTERNAL_OUT' ? 'selected' : ''}>MTN / Airtel (Démo)</option>
+                  <option value="TOPUP" ${state.historyFilterType === 'TOPUP' ? 'selected' : ''}>Recharges</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Statut</label>
+                <select onchange="state.historyFilterStatus=this.value; render();" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800">
+                  <option value="ALL" ${state.historyFilterStatus === 'ALL' ? 'selected' : ''}>Tous les statuts</option>
+                  <option value="COMPLETED" ${state.historyFilterStatus === 'COMPLETED' ? 'selected' : ''}>Réussi</option>
+                  <option value="PENDING" ${state.historyFilterStatus === 'PENDING' ? 'selected' : ''}>En attente</option>
+                  <option value="FAILED" ${state.historyFilterStatus === 'FAILED' ? 'selected' : ''}>Échoué / Annulé</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="space-y-2.5">
+              ${itemsHtml}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ============================================================================
+    // VUE 7 : PROFIL & PARAMÈTRES
+    // ============================================================================
+    function saveProfileEdits(e) {
+      e.preventDefault();
+      const user = getCurrentUser();
+      if (!user) return;
+
+      const firstName = document.getElementById('prof-firstname').value.trim();
+      const lastName = document.getElementById('prof-lastname').value.trim();
+      const phoneCheck = validateCongoPhone(document.getElementById('prof-phone').value.trim());
+
+      if (!firstName || !lastName) {
+        showToast('Nom et prénom obligatoires.', 'error');
+        return;
+      }
+      if (!phoneCheck.valid) {
+        showToast('Numéro congolais invalide.', 'error');
+        return;
+      }
+
+      user.firstName = firstName;
+      user.lastName = lastName;
+      user.phone = phoneCheck.formatted;
+      saveState();
+      showToast('Profil mis à jour (environnement démo).', 'success');
+      render();
+    }
+
+    function toggleUserSetting(key) {
+      const user = getCurrentUser();
+      if (!user) return;
+      user.settings[key] = !user.settings[key];
+      if (key === 'hideBalanceByDefault') {
+        state.hideBalance = user.settings[key];
+      }
+      saveState();
+      showToast('Paramètre enregistré.', 'info');
+      render();
+    }
+
+    function renderProfileView() {
+      const user = getCurrentUser();
+
+      return `
+        <div class="flex-1 pb-28 view-enter">
+          ${renderSubPageHeader('Profil & Paramètres', 'Gestion du compte de démonstration', 'dashboard')}
+
+          <div class="p-4 sm:p-6 space-y-5">
+            <!-- Carte identité -->
+            <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-card flex items-center gap-4">
+              <div class="w-16 h-16 rounded-3xl wallet-gradient text-white font-display font-extrabold text-xl flex items-center justify-center shrink-0">
+                ${user.firstName[0]}${user.lastName[0]}
+              </div>
+              <div class="min-w-0">
+                <h2 class="font-display font-extrabold text-base text-slate-900 truncate">${user.firstName} ${user.lastName}</h2>
+                <p class="font-mono text-xs font-bold text-brand-primary">${user.id}</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Membre démo depuis le ${user.createdAt}</p>
+              </div>
+            </div>
+
+            <!-- Formulaire d'édition démo -->
+            <form onsubmit="saveProfileEdits(event)" class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-card space-y-3.5">
+              <h3 class="font-display font-bold text-sm text-slate-900">Informations personnelles (Démo)</h3>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Prénom</label>
+                  <input id="prof-firstname" type="text" value="${user.firstName}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nom</label>
+                  <input id="prof-lastname" type="text" value="${user.lastName}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Téléphone principal</label>
+                <input id="prof-phone" type="tel" value="${user.phone}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono text-sm" />
+              </div>
+
+              <button type="submit" class="w-full py-3 rounded-2xl bg-brand-primary text-white font-semibold text-xs hover:bg-brand-deep transition">
+                Enregistrer les modifications
+              </button>
+            </form>
+
+            <!-- Paramètres de sécurité & confidentialité -->
+            <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-card space-y-4">
+              <h3 class="font-display font-bold text-sm text-slate-900">Paramètres & Confidentialité</h3>
+
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-bold text-slate-800">Masquer le solde à l’ouverture</div>
+                  <div class="text-[11px] text-slate-500">Protège votre solde des regards indiscrets</div>
+                </div>
+                <button type="button" onclick="toggleUserSetting('hideBalanceByDefault')" class="w-12 h-7 rounded-full transition p-1 ${user.settings.hideBalanceByDefault ? 'bg-brand-primary' : 'bg-slate-200'}">
+                  <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${user.settings.hideBalanceByDefault ? 'translate-x-5' : ''}"></div>
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                <div>
+                  <div class="text-xs font-bold text-slate-800">Notifications d’opérations</div>
+                  <div class="text-[11px] text-slate-500">Alertes de transferts et recharges démo</div>
+                </div>
+                <button type="button" onclick="toggleUserSetting('notifications')" class="w-12 h-7 rounded-full transition p-1 ${user.settings.notifications ? 'bg-brand-primary' : 'bg-slate-200'}">
+                  <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${user.settings.notifications ? 'translate-x-5' : ''}"></div>
+                </button>
+              </div>
+
+              <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 leading-relaxed">
+                <strong class="text-slate-800 block mb-0.5">Statut Sécurité & Conformité (KYC / AML) :</strong>
+                Les vérifications d’identité (KYC) et protections bancaires réelles ne sont pas actives dans cette démonstration locale. Les données sont stockées dans <code>localStorage</code>.
+              </div>
+            </div>
+
+            <!-- Actions de session -->
+            <div class="space-y-2.5">
+              <button onclick="enterAdminDemo()" class="w-full py-3.5 rounded-2xl bg-brand-midnight text-white font-semibold text-xs hover:bg-slate-800 transition">
+                Basculer vers l’Administration Démo
+              </button>
+              <button onclick="resetDemoData(true)" class="w-full py-3.5 rounded-2xl bg-white border border-slate-200 text-slate-700 font-semibold text-xs hover:bg-slate-50 transition">
+                Réinitialiser toutes les données démo
+              </button>
+              <button onclick="logout()" class="w-full py-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-xs hover:bg-rose-100 transition">
+                Se déconnecter
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ============================================================================
+    // VUE 8 : INTERFACE ADMINISTRATEUR DE DÉMONSTRATION (ESPACE SÉPARÉ)
+    // ============================================================================
+    function adminUpdateFee(networkCode) {
+      const net = state.networks[networkCode];
+      if (!net) return;
+      const typeVal = document.getElementById(`admin-feetype-${networkCode}`).value;
+      const numVal = Math.max(0, Number(document.getElementById(`admin-feeval-${networkCode}`).value) || 0);
+      const minVal = Math.max(0, Number(document.getElementById(`admin-feemin-${networkCode}`).value) || 0);
+
+      net.feeType = typeVal;
+      net.feeValue = numVal;
+      net.minFee = minVal;
+      saveState();
+      showToast(`Barème ${net.shortName} mis à jour pour la démo.`, 'success');
+      render();
+    }
+
+    function adminToggleNetwork(networkCode) {
+      const net = state.networks[networkCode];
+      if (!net) return;
+      net.enabled = !net.enabled;
+      saveState();
+      showToast(`${net.name} ${net.enabled ? 'activé' : 'masqué'} côté utilisateur.`, 'info');
+      render();
+    }
+
+    function renderAdminView() {
+      const totalUsers = state.users.length;
+      const totalLiquidity = state.users.reduce((acc, u) => acc + u.balance, 0);
+      const completedTx = state.transactions.filter(t => t.status === 'COMPLETED');
+      const totalVolume = completedTx.reduce((acc, t) => acc + t.amount, 0);
+      const totalFees = completedTx.reduce((acc, t) => acc + (t.fee || 0), 0);
+      const pendingTopups = state.topupRequests.filter(r => r.status === 'PENDING');
+
+      return `
+        <div class="flex-1 pb-12 bg-slate-100 view-enter">
+          <!-- Bandeau d'avertissement Admin Démo -->
+          <div class="bg-amber-500 text-slate-950 px-4 py-2 text-[11px] font-extrabold text-center tracking-wide">
+            ESPACE ADMINISTRATION DÉMO — Accès non sécurisé réservé à la démonstration
+          </div>
+
+          <header class="bg-brand-midnight text-white px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+            <div>
+              <span class="text-[10px] uppercase tracking-widest text-emerald-400 font-bold">Back-Office Prototype</span>
+              <h1 class="font-display font-extrabold text-lg">YA BISO PAY — Admin</h1>
+            </div>
+            <button onclick="logout()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold transition">
+              Quitter Admin
+            </button>
+          </header>
+
+          <!-- Navigation Admin -->
+          <div class="bg-white border-b border-slate-200 px-4 py-2.5 flex gap-2 overflow-x-auto no-scrollbar">
+            ${[
+              { id: 'overview', label: 'Statistiques' },
+              { id: 'fees_networks', label: 'Frais & Réseaux' },
+              { id: 'topups', label: `Recharges (${pendingTopups.length})` },
+              { id: 'users', label: `Utilisateurs (${totalUsers})` },
+              { id: 'transactions', label: 'Transactions' }
+            ].map(tab => `
+              <button onclick="state.adminTab='${tab.id}'; render();" class="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition ${state.adminTab === tab.id ? 'bg-brand-midnight text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                ${tab.label}
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="p-4 sm:p-6 space-y-5">
+            ${state.adminTab === 'overview' ? `
+              <!-- Statistiques globales de démonstration -->
+              <div class="grid grid-cols-2 gap-3">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/80">
+                  <span class="text-[11px] text-slate-500">Volume simulé total</span>
+                  <div class="font-display font-extrabold text-lg text-slate-900 mt-1">${formatFCFA(totalVolume)}</div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/80">
+                  <span class="text-[11px] text-slate-500">Frais démo collectés</span>
+                  <div class="font-display font-extrabold text-lg text-brand-primary mt-1">${formatFCFA(totalFees)}</div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/80">
+                  <span class="text-[11px] text-slate-500">Masse portefeuilles démo</span>
+                  <div class="font-display font-extrabold text-lg text-slate-900 mt-1">${formatFCFA(totalLiquidity)}</div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/80">
+                  <span class="text-[11px] text-slate-500">Recharges en attente</span>
+                  <div class="font-display font-extrabold text-lg text-amber-600 mt-1">${pendingTopups.length}</div>
+                </div>
+              </div>
+
+              <div class="bg-white p-5 rounded-3xl border border-slate-200/80 space-y-3">
+                <h2 class="font-display font-bold text-sm text-slate-900">Actions rapides d’administration</h2>
+                <div class="flex flex-wrap gap-2.5">
+                  <button onclick="state.adminTab='fees_networks'; render();" class="px-4 py-2.5 rounded-xl bg-brand-primary text-white text-xs font-semibold">
+                    Configurer les frais MTN / Airtel
+                  </button>
+                  <button onclick="resetDemoData(true)" class="px-4 py-2.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold">
+                    Réinitialiser la base démo
+                  </button>
+                </div>
+              </div>
+            ` : ''}
+
+            ${state.adminTab === 'fees_networks' ? `
+              <!-- Configuration dynamique des réseaux et des frais -->
+              <div class="space-y-4">
+                <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                  Les modifications effectuées ici s’appliquent immédiatement dans le simulateur utilisateur.
+                </div>
+
+                ${Object.values(state.networks).map(net => `
+                  <div class="bg-white p-5 rounded-3xl border border-slate-200/80 space-y-4">
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-3">
+                        <span class="w-10 h-10 rounded-xl font-display font-extrabold text-xs flex items-center justify-center" style="background:${net.color}; color:${net.textColor}">
+                          ${net.code === 'MTN' ? 'MTN' : 'Airtel'}
+                        </span>
+                        <div>
+                          <h3 class="font-bold text-sm text-slate-900">${net.name}</h3>
+                          <span class="text-[11px] text-slate-500">${net.enabled ? 'Visible côté client' : 'Masqué côté client'}</span>
+                        </div>
+                      </div>
+                      <button onclick="adminToggleNetwork('${net.code}')" class="w-12 h-7 rounded-full transition p-1 ${net.enabled ? 'bg-brand-primary' : 'bg-slate-300'}">
+                        <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${net.enabled ? 'translate-x-5' : ''}"></div>
+                      </button>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2.5 pt-3 border-t border-slate-100">
+                      <div>
+                        <label class="block text-[10px] font-bold text-slate-500 mb-1">Type de frais</label>
+                        <select id="admin-feetype-${net.code}" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold">
+                          <option value="percent" ${net.feeType === 'percent' ? 'selected' : ''}>Pourcentage (%)</option>
+                          <option value="fixed" ${net.feeType === 'fixed' ? 'selected' : ''}>Forfait (FCFA)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label class="block text-[10px] font-bold text-slate-500 mb-1">Valeur (${net.feeType === 'percent' ? '%' : 'FCFA'})</label>
+                        <input id="admin-feeval-${net.code}" type="number" step="0.1" min="0" value="${net.feeValue}" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+                      </div>
+                      <div>
+                        <label class="block text-[10px] font-bold text-slate-500 mb-1">Min. (FCFA)</label>
+                        <input id="admin-feemin-${net.code}" type="number" step="50" min="0" value="${net.minFee}" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+                      </div>
+                    </div>
+
+                    <button onclick="adminUpdateFee('${net.code}')" class="w-full py-2.5 rounded-xl bg-brand-midnight text-white font-semibold text-xs">
+                      Appliquer le barème ${net.shortName}
+                    </button>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            ${state.adminTab === 'topups' ? `
+              <!-- Gestion des demandes de recharge -->
+              <div class="space-y-3">
+                ${state.topupRequests.length === 0 ? `<p class="text-xs text-slate-500 text-center py-8">Aucune demande de recharge.</p>` : ''}
+                ${state.topupRequests.map(req => `
+                  <div class="bg-white p-4 rounded-2xl border border-slate-200/80 space-y-2.5">
+                    <div class="flex justify-between items-start">
+                      <div>
+                        <span class="font-mono font-bold text-xs text-slate-900">${req.id}</span>
+                        <div class="text-xs font-semibold text-slate-700">${req.userName} (${req.userId})</div>
+                        <div class="text-[11px] text-slate-500">${req.networkName} • Payeur : ${req.payerPhone}</div>
+                      </div>
+                      <div class="text-right">
+                        <div class="font-display font-extrabold text-sm text-brand-primary">${formatFCFA(req.amount)}</div>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${req.status === 'PENDING' ? 'bg-amber-100 text-amber-800' : req.status === 'CONFIRMED' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+                          ${req.status}
+                        </span>
+                      </div>
+                    </div>
+                    ${req.status === 'PENDING' ? `
+                      <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+                        <button onclick="rejectTopupRequest('${req.id}')" class="py-2 rounded-xl bg-rose-50 text-rose-700 font-bold text-xs">Rejeter</button>
+                        <button onclick="simulateConfirmTopup('${req.id}')" class="py-2 rounded-xl bg-brand-primary text-white font-bold text-xs">Valider (Démo)</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            ${state.adminTab === 'users' ? `
+              <!-- Liste des utilisateurs fictifs -->
+              <div class="space-y-2.5">
+                ${state.users.map(u => `
+                  <div class="bg-white p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between gap-3">
+                    <div>
+                      <div class="font-bold text-sm text-slate-900">${u.firstName} ${u.lastName}</div>
+                      <div class="font-mono text-xs text-slate-500">${u.id} • ${u.phone}</div>
+                      <div class="text-[10px] text-slate-400">Créé le ${u.createdAt}</div>
+                    </div>
+                    <div class="text-right">
+                      <div class="font-display font-extrabold text-sm text-brand-primary">${formatFCFA(u.balance)}</div>
+                      <button onclick="loginAsDemoUser('${u.id}')" class="text-[11px] font-semibold text-slate-600 underline mt-1">
+                        Ouvrir session
+                      </button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            ${state.adminTab === 'transactions' ? `
+              <!-- Journal global des transactions simulées -->
+              <div class="space-y-2.5">
+                ${state.transactions.map(tx => `
+                  <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 flex items-center justify-between gap-3 text-xs">
+                    <div class="min-w-0">
+                      <div class="font-mono text-[10px] text-slate-400">${tx.id} • Compte ${tx.userId}</div>
+                      <div class="font-bold text-slate-900 truncate">${tx.counterpartyName}</div>
+                      <div class="text-[11px] text-slate-500">${tx.network} • ${formatDateTime(tx.timestamp)}</div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="font-display font-bold ${tx.direction === 'CREDIT' ? 'text-brand-primary' : 'text-slate-900'}">
+                        ${tx.direction === 'CREDIT' ? '+' : '-'}${formatFCFA(tx.amount)}
+                      </div>
+                      <span class="text-[10px] font-semibold text-slate-500">${tx.status}</span>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    // ============================================================================
+    // MOTEUR DE RENDU PRINCIPAL & SYNCHRONISATION NAVIGATION
+    // ============================================================================
+    function render() {
+      const contentEl = document.getElementById('app-content');
+      const bottomNav = document.getElementById('bottom-nav');
+
+      // Affichage ou masquage de la barre de navigation inférieure
+      const showBottomNav = !state.isAdminMode && state.currentUserId && state.currentView !== 'auth';
+      if (showBottomNav) {
+        bottomNav.classList.remove('hidden');
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          const target = btn.getAttribute('data-nav');
+          const isActive =
+            target === state.currentView ||
+            (target === 'send' && ['send', 'send_internal', 'send_external'].includes(state.currentView));
+
+          if (target !== 'receive') {
+            btn.classList.toggle('text-brand-primary', isActive);
+            btn.classList.toggle('text-slate-400', !isActive);
+          }
+        });
+      } else {
+        bottomNav.classList.add('hidden');
+      }
+
+      // Routage des vues
+      if (state.isAdminMode || state.currentView === 'admin') {
+        contentEl.innerHTML = renderAdminView();
+        return;
+      }
+
+      if (!state.currentUserId || state.currentView === 'auth') {
+        contentEl.innerHTML = renderAuthView();
+        return;
+      }
+
+      switch (state.currentView) {
+        case 'dashboard':
+          contentEl.innerHTML = renderDashboardView();
+          break;
+        case 'send':
+          contentEl.innerHTML = renderSendHubView();
+          break;
+        case 'send_internal':
+          contentEl.innerHTML = renderSendInternalView();
+          if (state.sendInternalDraft.recipientId) {
+            onInternalRecipientInput(state.sendInternalDraft.recipientId);
+          }
+          break;
+        case 'send_external':
+          contentEl.innerHTML = renderSendExternalView();
+          break;
+        case 'topup':
+          contentEl.innerHTML = renderTopupView();
+          break;
+        case 'receive':
+          contentEl.innerHTML = renderReceiveView();
+          if (state.receiveTab === 'my_qr') {
+            const user = getCurrentUser();
+            const payload = JSON.stringify({ app: 'YA_BISO_PAY', id: user.id, v: 1 });
+            setTimeout(() => renderQRCodeInto('user-personal-qr', payload, 185), 20);
+          } else {
+            setTimeout(() => startQRScannerCamera(), 60);
+          }
+          break;
+        case 'history':
+          contentEl.innerHTML = renderHistoryView();
+          break;
+        case 'profile':
+          contentEl.innerHTML = renderProfileView();
+          break;
+        default:
+          contentEl.innerHTML = renderDashboardView();
+      }
+    }
+
+    // Démarrage de l'application au chargement complet du DOM
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      render();
+    });
+  // --- Utilitaires de sécurité (anti-XSS) -------------------------------------
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"'`\\]/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;', '\\': '&#92;'
+  }[c]));
+}
+// Retire les caractères dangereux d'une saisie (noms, motifs, identifiants)
+function clean(s) {
+  return String(s ?? '').replace(/[<>"'`\\\r\n]/g, '').trim();
+}
+function cleanInputs(ids) {
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = clean(el.value);
+  });
+}
+// Remplace le onclick d'un bouton de la modale par une fonction sans argument texte
+function rebindModalConfirm(fnName, handler) {
+  document.querySelectorAll('#modal-panel button').forEach(b => {
+    const oc = b.getAttribute('onclick') || '';
+    if (oc.startsWith(fnName + '(')) {
+      b.removeAttribute('onclick');
+      b.onclick = handler;
+    }
+  });
+}
+
+// --- Toasts : le message n'est plus interprété comme du HTML ----------------
+const _showToast = showToast;
+showToast = function (message, type) { _showToast(escapeHtml(message), type); };
+
+// --- Nettoyage des données au chargement (localStorage modifiable) ----------
+const _loadState = loadState;
+loadState = function () {
+  _loadState();
+  state.users.forEach(u => {
+    u.firstName = clean(u.firstName); u.lastName = clean(u.lastName);
+    u.phone = clean(u.phone); u.city = clean(u.city);
+  });
+  state.transactions.forEach(t => {
+    t.counterpartyName = clean(t.counterpartyName); t.note = clean(t.note); t.network = clean(t.network);
+  });
+  state.notifications.forEach(n => { n.title = clean(n.title); n.body = clean(n.body); });
+  // Uniformisation de la marque dans les anciennes données stockées
+  state.transactions.forEach(t => { if (t.network === 'YA BISO PAIE') t.network = 'YA BISO PAY'; });
+  // Suppression des doublons d'identifiants de transaction
+  const seen = new Set();
+  state.transactions = state.transactions.filter(t => {
+    const k = t.id + '|' + t.userId;
+    if (seen.has(k)) return false;
+    seen.add(k); return true;
+  });
+};
+
+// --- Champs de saisie nettoyés avant traitement -----------------------------
+const _createDemoAccount = createDemoAccount;
+createDemoAccount = function (e) {
+  cleanInputs(['reg-firstname', 'reg-lastname']);
+  _createDemoAccount(e);
+};
+const _saveProfileEdits = saveProfileEdits;
+saveProfileEdits = function (e) {
+  cleanInputs(['prof-firstname', 'prof-lastname']);
+  _saveProfileEdits(e);
+};
+const _onInternalRecipientInput = onInternalRecipientInput;
+onInternalRecipientInput = function (val) { _onInternalRecipientInput(clean(val)); };
+
+// --- Transfert interne : correction du doublon + plus de chaînes dans onclick
+executeInternalTransfer = function (recipientId, amount, note) {
+  if (state.isProcessingTx) return;
+  const sender = getCurrentUser();
+  const recipient = state.users.find(u => u.id.toUpperCase() === String(recipientId).trim().toUpperCase());
+  const numAmount = Math.round(Number(amount));
+  note = clean(note);
+
+  if (!sender) return;
+  if (!recipient) { showToast('Destinataire YA BISO PAY introuvable.', 'error'); return; }
+  if (recipient.id === sender.id) { showToast('Impossible d’envoyer vers votre propre compte.', 'error'); return; }
+  if (!Number.isInteger(numAmount) || numAmount < 100) { showToast('Le montant minimum est de 100 FCFA.', 'error'); return; }
+  if (numAmount > 5000000) { showToast('Plafond par transfert : 5 000 000 FCFA.', 'error'); return; }
+  if (numAmount > sender.balance) { showToast('Solde disponible insuffisant.', 'error'); return; }
+
+  state.isProcessingTx = true;
+  closeModal();
+
+  setTimeout(() => {
+    const txBaseId = generateId('TXN');
+    const now = new Date().toISOString();
+    sender.balance -= numAmount;
+    recipient.balance += numAmount;
+
+    const base = { fee: 0, amount: numAmount, total: numAmount, network: 'YA BISO PAY',
+                   note: note || 'Transfert interne démo', status: 'COMPLETED', timestamp: now, isDemo: true };
+
+    // Une seule écriture par côté (le doublon destinataire est supprimé)
+    state.transactions.unshift({ ...base, id: txBaseId, userId: sender.id, type: 'TRANSFER_OUT', direction: 'DEBIT',
+      counterpartyName: `${recipient.firstName} ${recipient.lastName}`,
+      counterpartyId: recipient.id });
+    state.transactions.unshift({ ...base, id: `${txBaseId}-R`, userId: recipient.id, type: 'TRANSFER_IN', direction: 'CREDIT',
+      counterpartyName: `${sender.firstName} ${sender.lastName}`, counterpartyId: sender.id });
+
+    state.notifications.unshift({
+      id: generateId('NOTIF'), userId: recipient.id, title: 'Argent reçu (DÉMO)',
+      body: `${sender.firstName} ${sender.lastName} vous a envoyé ${formatFCFA(numAmount)}.`,
+      time: 'À l’instant', read: false
+    });
+
+    state.sendInternalDraft = { recipientId: '', amount: '', note: '' };
+    state.isProcessingTx = false;
+    saveState();
+    showToast(`Transfert de ${formatFCFA(numAmount)} envoyé à ${recipient.firstName} !`, 'success');
+    navigate('dashboard');
+  }, 450);
+};
+
+const _promptInternal = promptInternalTransferConfirm;
+promptInternalTransferConfirm = function (e) {
+  e.preventDefault();
+  cleanInputs(['int-recipient', 'int-note']);
+  _promptInternal(e);
+  rebindModalConfirm('executeInternalTransfer', () => {
+    const d = state.sendInternalDraft;
+    executeInternalTransfer(d.recipientId, d.amount, d.note);
+  });
+};
+
+// --- Transfert externe : brouillon dans state au lieu de chaînes dans onclick
+const _promptExternal = promptExternalTransferConfirm;
+promptExternalTransferConfirm = function (e) {
+  e.preventDefault();
+  cleanInputs(['ext-note']);
+  const phone = validateCongoPhone(document.getElementById('ext-phone').value.trim());
+  state.sendExternalDraft = {
+    network: state.selectedExternalNetwork,
+    phone: phone.formatted,
+    amount: Math.round(Number(document.getElementById('ext-amount').value)),
+    note: document.getElementById('ext-note').value
+  };
+  _promptExternal(e);
+  rebindModalConfirm('executeExternalTransfer', () => {
+    const d = state.sendExternalDraft;
+    executeExternalTransfer(d.network, d.phone, d.amount, clean(d.note));
+  });
+};
+
+// --- Conservation de la saisie lors des re-rendus ---------------------------
+const _render = render;
+let _skipRestore = false;
+render = function () {
+  const ids = ['ext-phone', 'ext-amount', 'ext-note', 'topup-amount', 'topup-phone'];
+  const saved = {};
+  ids.forEach(id => { const el = document.getElementById(id); if (el) saved[id] = el.value; });
+  _render();
+  if (_skipRestore) return;
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && saved[id] !== undefined) el.value = saved[id];
+  });
+  if (saved['ext-amount'] && document.getElementById('ext-fee-val')) updateExternalFeePreview();
+};
+const _createTopupRequest = createTopupRequest;
+createTopupRequest = function (e) {
+  _skipRestore = true;
+  try { _createTopupRequest(e); } finally { _skipRestore = false; }
+};
+
+// --- Caméra : plus de fuite de flux vidéo -----------------------------------
+const _startQR = startQRScannerCamera;
+startQRScannerCamera = async function () {
+  stopCamera();
+  await _startQR();
+};
+
+// --- QR : plus de faux QR non scannable -------------------------------------
+const _renderQR = renderQRCodeInto;
+renderQRCodeInto = function (elementId, payload, size) {
+  const c = document.getElementById(elementId);
+  if (!c) return;
+  if (typeof window.QRCode === 'undefined') {
+    c.innerHTML = '<p class="text-xs text-rose-700 font-semibold max-w-[200px]">QR Code indisponible (bibliothèque non chargée). Vérifiez votre connexion ou partagez votre identifiant.</p>';
+    return;
+  }
+  _renderQR(elementId, payload, size);
+};</script>
+</body>
+</html>
